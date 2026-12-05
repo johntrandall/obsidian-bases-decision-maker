@@ -21,11 +21,13 @@ import {
   compareText,
   dateBoxValue,
   dropLeadingTitle,
+  humanize,
   inputKind,
   parseChoiceList,
   plainText,
   stripFrontmatter,
   toggleInList,
+  wikilinkTarget,
 } from "./text";
 
 const VIEW_TYPE = "decision-maker";
@@ -36,6 +38,8 @@ interface InputSpec {
   label: string;
   kind: InputKind;
   choices: string[];
+  /** True when the property lives on the linked note ("linked.<name>" in the view's list), not on the record. */
+  linked: boolean;
 }
 
 interface ListGroup {
@@ -62,6 +66,7 @@ class DecisionView extends BasesView {
   private inputs: InputSpec[] = [];
   private keyScope: Scope;
   private scopePushed = false;
+  private linkedTimer = 0;
   private sessionDone = 0;
   /** The list's own sort, chosen in its header; null keeps the view's order (the Sort menu's). Not saved. */
   private listSort: { id: BasesPropertyId; descending: boolean } | null = null;
@@ -93,6 +98,18 @@ class DecisionView extends BasesView {
         this.scopePushed = true;
       }
     });
+    // The query does not always re-run when a linked note changes, so the detail is redrawn on that note's change.
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file) => {
+        const entry = this.entries[this.selectedIndex];
+        if (!entry || this.linkedFile(entry)?.path !== file.path) return;
+        window.clearTimeout(this.linkedTimer);
+        this.linkedTimer = window.setTimeout(() => {
+          if (this.isTyping()) this.renderPending = true;
+          else this.render();
+        }, 150);
+      }),
+    );
     this.rootEl.addEventListener("focusout", () => {
       // A text field was being edited when new data arrived: draw it now.
       window.setTimeout(() => {
@@ -197,14 +214,30 @@ class DecisionView extends BasesView {
   private buildInputs(): InputSpec[] {
     const choices = this.choiceMap();
     const specs: InputSpec[] = [];
-    for (const id of this.propertyListOption("inputProperties")) {
+    for (const name of this.listOption("inputProperties")) {
+      const linked = /^linked\./.test(name);
+      const id = this.toPropertyId(linked ? name.replace(/^linked\./, "") : name);
       const parsed = parsePropertyId(id);
       if (parsed.type !== "note") continue; // only a note's own properties can be written
       const key = parsed.name;
+      if (linked) {
+        // A property of the linked note: its choices and type are looked up by its own name.
+        const list = choices.get(key) ?? [];
+        const displayName = this.config.getDisplayName(id);
+        specs.push({
+          id,
+          key,
+          label: displayName && displayName !== key ? displayName : humanize(this.stripPrefix(key)),
+          kind: inputKind(this.propertyWidget(key), list.length > 0, false),
+          choices: list,
+          linked: true,
+        });
+        continue;
+      }
       const list = choices.get(key) ?? [];
       const anyBoolean = this.entries.some((entry) => typeof this.frontmatter(entry.file)[key] === "boolean");
       const kind = inputKind(this.propertyWidget(key), list.length > 0, anyBoolean);
-      specs.push({ id, key, label: this.config.getDisplayName(id), kind, choices: list });
+      specs.push({ id, key, label: this.config.getDisplayName(id), kind, choices: list, linked: false });
     }
     return specs;
   }
@@ -241,6 +274,112 @@ class DecisionView extends BasesView {
       return;
     }
     this.renderValue(el, value);
+  }
+
+  /** A linked note's property name without a namespace prefix the view lists ("agent_hq" -> "hq"), for its label. */
+  private stripPrefix(key: string): string {
+    for (const prefix of this.listOption("linkedLabelPrefixes")) {
+      if (key.startsWith(prefix) && key.length > prefix.length) return key.slice(prefix.length);
+    }
+    return key;
+  }
+
+  /** The note the record links to through the view's "Link to the other note" property, or null. */
+  private linkedFile(entry: BasesEntry): TFile | null {
+    const linkedId = this.config.getAsPropertyId("linkedProperty");
+    if (!linkedId) return null;
+    const parsed = parsePropertyId(linkedId);
+    const raw = parsed.type === "note" ? this.frontmatter(entry.file)[parsed.name] : null;
+    const target = typeof raw === "string" ? wikilinkTarget(raw) : null;
+    return target ? this.app.metadataCache.getFirstLinkpathDest(target, entry.file.path) : null;
+  }
+
+  /** The file an input reads and writes: the record's own note, or the linked note for a "linked." input. */
+  private targetFile(entry: BasesEntry, input: InputSpec): TFile | null {
+    return input.linked ? this.linkedFile(entry) : entry.file;
+  }
+
+  /**
+   * The linked record's box: data that lives on another note (a quote's vendor, a task's project), drawn apart from
+   * the record's own fields so its source is plain. First the view's properties named under "Shown first in the
+   * linked box" (formulas that read the linked note), then every property of the linked note that holds a value,
+   * except those under "Never show from the linked note".
+   */
+  private renderLinked(parent: HTMLElement, entry: BasesEntry, linkedId: BasesPropertyId, first: BasesPropertyId[]): void {
+    const parsed = parsePropertyId(linkedId);
+    const raw = parsed.type === "note" ? this.frontmatter(entry.file)[parsed.name] : null;
+    const target = typeof raw === "string" ? wikilinkTarget(raw) : null;
+    const file = target ? this.app.metadataCache.getFirstLinkpathDest(target, entry.file.path) : null;
+    if (!target) return;
+
+    const box = parent.createDiv({ cls: "decision-maker-linked" });
+    const head = box.createDiv({ cls: "decision-maker-linked-head" });
+    setIcon(head.createSpan({ cls: "decision-maker-linked-icon" }), "link");
+    head.createSpan({ cls: "decision-maker-linked-kind", text: `${this.config.getDisplayName(linkedId)}:` });
+    const anchor = head.createEl("a", { cls: "internal-link", text: file ? file.basename : plainText(String(raw)) });
+    anchor.addEventListener("click", (event) => {
+      event.preventDefault();
+      void this.app.workspace.openLinkText(target, entry.file.path, "tab");
+    });
+    head.createSpan({
+      cls: "decision-maker-linked-source",
+      text: file ? `from ${file.path}` : "the linked note was not found",
+    });
+
+    const body = box.createDiv({ cls: "decision-maker-linked-body" });
+    const shortEl = body.createDiv({ cls: "decision-maker-grid" });
+    const longEl = body.createDiv({ cls: "decision-maker-long" });
+    const add = (label: string, text: string, render: (el: HTMLElement) => void) => {
+      const fact = (text.length > 48 ? longEl : shortEl).createDiv({ cls: "decision-maker-fact" });
+      fact.createDiv({ cls: "decision-maker-label", text: label });
+      render(fact.createDiv({ cls: "decision-maker-value" }));
+    };
+    for (const id of first) {
+      const value = entry.getValue(id);
+      if (this.isEmpty(value)) continue;
+      add(this.config.getDisplayName(id), (value as Value).toString(), (el) => this.renderValue(el, value as Value));
+    }
+    if (file) {
+      const hidden = new Set(this.listOption("linkedHidden").map((name) => name.replace(/^note\./, "")));
+      // A linked property with a control in the panel is shown there, not twice.
+      for (const input of this.inputs) if (input.linked) hidden.add(input.key);
+      const linked = this.frontmatter(file);
+      for (const key of Object.keys(linked)) {
+        if (key === "position" || hidden.has(key)) continue;
+        const value = linked[key];
+        const items = Array.isArray(value) ? asList(value) : null;
+        const text = items ? items.map(plainText).join(", ") : value == null ? "" : plainText(String(value)).trim();
+        if (text === "" || value === false) continue;
+        const displayName = this.config.getDisplayName(`note.${key}` as BasesPropertyId);
+        const label = displayName && displayName !== key ? displayName : humanize(this.stripPrefix(key));
+        add(label, text, (el) => {
+          if (items && items.length > 1 && text.length > 48) {
+            const list = el.createEl("ul", { cls: "decision-maker-items" });
+            for (const item of items) list.createEl("li", { text: plainText(item) });
+          } else if (/^https?:\/\/\S+$/.test(text)) {
+            el.createEl("a", { cls: "external-link", text, href: text });
+          } else {
+            el.setText(value === true ? "yes" : text);
+          }
+        });
+      }
+    }
+    if (!shortEl.childElementCount) shortEl.remove();
+    if (!longEl.childElementCount) longEl.remove();
+    if (!body.childElementCount) body.createDiv({ cls: "decision-maker-blank", text: "Nothing to show from this note." });
+    if (file && this.config.get("linkedShowBody") === true) {
+      const token = this.detailToken;
+      const child = this.detailChild;
+      void this.app.vault.cachedRead(file).then((text) => {
+        if (token !== this.detailToken || !child) return;
+        const markdown = dropLeadingTitle(stripFrontmatter(text)).trim();
+        if (!markdown) return;
+        const noteEl = box.createDiv({ cls: "decision-maker-linked-note" });
+        noteEl.createDiv({ cls: "decision-maker-label", text: "Body" });
+        const rendered = noteEl.createDiv({ cls: "decision-maker-note-text markdown-rendered" });
+        void MarkdownRenderer.render(this.app, markdown, rendered, file.path, child);
+      });
+    }
   }
 
   private titleOf(entry: BasesEntry): string {
@@ -367,10 +506,10 @@ class DecisionView extends BasesView {
 
   /** What the reviewer has already filled in on a record, for its list row. */
   private filledChips(entry: BasesEntry): string[] {
-    const frontmatter = this.frontmatter(entry.file);
     const chips: string[] = [];
     for (const input of this.inputs) {
-      const value = frontmatter[input.key];
+      if (input.linked) continue; // a list row shows what was filled in on the record itself
+      const value = this.frontmatter(entry.file)[input.key];
       if (value == null || value === "" || value === false) continue;
       if (input.kind === "toggle") chips.push(`✓ ${input.label.replace(/^[^\p{L}\p{N}]+/u, "")}`);
       else if (input.kind === "text") chips.push("✎");
@@ -406,7 +545,7 @@ class DecisionView extends BasesView {
     const subtitleId = this.config.getAsPropertyId("subtitleProperty");
     const linkId = this.config.getAsPropertyId("linkProperty");
     const doneId = this.config.getAsPropertyId("doneProperty");
-    const inputIds = new Set<string>(this.inputs.map((input) => input.id));
+    const inputIds = new Set<string>(this.inputs.filter((input) => !input.linked).map((input) => input.id));
 
     // Header: title, subtitle, and the two ways out (the link, the note itself).
     const header = this.detailEl.createDiv({ cls: "decision-maker-header" });
@@ -445,13 +584,24 @@ class DecisionView extends BasesView {
     const panel = body.createDiv({ cls: "decision-maker-panel" });
 
     // Facts: short values in a grid to scan, long text below at full width, empty ones named in one line.
-    const shortEl = facts.createDiv({ cls: "decision-maker-grid" });
-    const longEl = facts.createDiv({ cls: "decision-maker-long" });
+    const recordLabel = this.config.get("recordLabel");
+    let own = facts;
+    if (typeof recordLabel === "string" && recordLabel.trim()) {
+      // The record's own fields in a named box, so they read apart from a linked note's box and the body.
+      const recordBox = facts.createDiv({ cls: "decision-maker-record" });
+      recordBox.createDiv({ cls: "decision-maker-record-head", text: recordLabel.trim() });
+      own = recordBox.createDiv({ cls: "decision-maker-record-body" });
+    }
+    const shortEl = own.createDiv({ cls: "decision-maker-grid" });
+    const longEl = own.createDiv({ cls: "decision-maker-long" });
     const emptyNames: string[] = [];
     const footerIds = new Set<string>(this.propertyListOption("footerProperties"));
+    const linkedId = this.config.getAsPropertyId("linkedProperty");
+    const linkedFirst = linkedId ? this.propertyListOption("linkedFirst") : [];
+    const linkedFirstIds = new Set<string>(linkedFirst);
     for (const id of this.config.getOrder()) {
       if (id === titleId || id === subtitleId || id === linkId || id === doneId || inputIds.has(id)) continue;
-      if (id === "file.name" || footerIds.has(id)) continue;
+      if (id === "file.name" || footerIds.has(id) || linkedFirstIds.has(id)) continue;
       const value = entry.getValue(id);
       const label = this.config.getDisplayName(id);
       if (this.isEmpty(value)) {
@@ -469,7 +619,7 @@ class DecisionView extends BasesView {
       const listed = new Set<string>(this.config.getOrder());
       const hidden = new Set<string>(this.propertyListOption("hiddenProperties"));
       for (const id of this.allProperties) {
-        if (listed.has(id) || hidden.has(id) || footerIds.has(id) || inputIds.has(id)) continue;
+        if (listed.has(id) || hidden.has(id) || footerIds.has(id) || inputIds.has(id) || linkedFirstIds.has(id)) continue;
         if (id === titleId || id === subtitleId || id === linkId || id === doneId) continue;
         if (parsePropertyId(id).type === "file") continue;
         const value = entry.getValue(id);
@@ -483,8 +633,10 @@ class DecisionView extends BasesView {
     if (!shortEl.childElementCount) shortEl.remove();
     if (!longEl.childElementCount) longEl.remove();
     if (emptyNames.length) {
-      facts.createDiv({ cls: "decision-maker-blank", text: `Blank: ${emptyNames.join(" · ")}` });
+      own.createDiv({ cls: "decision-maker-blank", text: `Blank: ${emptyNames.join(" · ")}` });
     }
+
+    if (linkedId) this.renderLinked(facts, entry, linkedId, linkedFirst);
 
     // Order at the foot of the facts: the note's text, then the "shown last" properties (a log, an audit trail).
     const noteSlot = facts.createDiv();
@@ -518,7 +670,7 @@ class DecisionView extends BasesView {
     }
 
     // Panel: the properties the reviewer fills in, then the done button.
-    const frontmatter = this.frontmatter(entry.file);
+    const linkedNote = this.linkedFile(entry);
     let choiceCount = 0;
     let toggleCount = 0;
     let textCount = 0;
@@ -532,7 +684,17 @@ class DecisionView extends BasesView {
     }
     for (const input of this.inputs) {
       const field = panel.createDiv({ cls: "decision-maker-field" });
-      const current = frontmatter[input.key];
+      const file = input.linked ? linkedNote : entry.file;
+      if (!file) {
+        this.fieldLabel(field, input.label, "");
+        field.createDiv({ cls: "decision-maker-reference", text: "No linked note on this record." });
+        continue;
+      }
+      if (input.linked) {
+        field.addClass("is-linked");
+        field.createDiv({ cls: "decision-maker-linked-target", text: `Saved on ${file.basename}` });
+      }
+      const current = this.frontmatter(file)[input.key];
       if (input.kind === "choice" || input.kind === "multi") {
         const last = Math.min(input.choices.length, 9);
         const hint = choiceCount === 0 ? `1–${last}` : choiceCount === 1 ? `⇧ 1–${last}` : "";
@@ -548,12 +710,12 @@ class DecisionView extends BasesView {
           const button = buttons.createEl("button", { cls: "decision-maker-choice", text: choice });
           if (held.includes(choice)) button.addClass("is-active");
           if (choice === reference) button.addClass("is-reference");
-          button.addEventListener("click", () => void this.choose(entry.file, input, choice));
+          button.addEventListener("click", () => void this.choose(file, input, choice));
         }
         for (const other of held.filter((item) => !input.choices.includes(item))) {
           // A value the list does not offer: shown, and a click removes it.
           const button = buttons.createEl("button", { cls: "decision-maker-choice is-active is-unlisted", text: other });
-          button.addEventListener("click", () => void this.choose(entry.file, input, other));
+          button.addEventListener("click", () => void this.choose(file, input, other));
         }
         if (referenceId) {
           field.createDiv({
@@ -573,7 +735,7 @@ class DecisionView extends BasesView {
         label.createSpan({ text: input.label });
         if (hint) label.createSpan({ cls: "decision-maker-key", text: hint });
         box.addEventListener("change", () => {
-          void this.write(entry.file, input.id, box.checked);
+          void this.write(file, input.id, box.checked);
           this.rootEl.focus({ preventScroll: true });
         });
       } else {
@@ -591,7 +753,7 @@ class DecisionView extends BasesView {
             const after = area.value.trim();
             if (after === saved) return;
             saved = after;
-            void this.write(entry.file, input.id, after === "" ? null : after);
+            void this.write(file, input.id, after === "" ? null : after);
           };
           this.commits.push(commit);
           area.addEventListener("blur", commit);
@@ -612,7 +774,7 @@ class DecisionView extends BasesView {
             }
             if (typeof value === "number" && Number.isNaN(value)) return;
             saved = after;
-            void this.write(entry.file, input.id, value);
+            void this.write(file, input.id, value);
           };
           this.commits.push(commit);
           box.addEventListener("blur", commit);
@@ -768,7 +930,8 @@ class DecisionView extends BasesView {
       const entry = this.entries[this.selectedIndex];
       if (input && choice && entry) {
         event.preventDefault();
-        void this.choose(entry.file, input, choice);
+        const file = this.targetFile(entry, input);
+        if (file) void this.choose(file, input, choice);
       }
       return;
     }
@@ -805,7 +968,8 @@ class DecisionView extends BasesView {
       case "x": {
         const input = this.inputs.find((candidate) => candidate.kind === "toggle");
         const entry = this.entries[this.selectedIndex];
-        if (input && entry) void this.write(entry.file, input.id, this.frontmatter(entry.file)[input.key] !== true);
+        const file = input && entry ? this.targetFile(entry, input) : null;
+        if (input && file) void this.write(file, input.id, this.frontmatter(file)[input.key] !== true);
         break;
       }
       case "n": {
@@ -829,6 +993,7 @@ class DecisionView extends BasesView {
           { type: "property", key: "subtitleProperty", displayName: "Subtitle", placeholder: "None" },
           { type: "property", key: "linkProperty", displayName: "Link to open with O", placeholder: "None" },
           { type: "multitext", key: "listProperties", displayName: "Also shown in the list" },
+          { type: "text", key: "recordLabel", displayName: "Box the record's fields under this heading", placeholder: "No box" },
           { type: "toggle", key: "showBody", displayName: "Show the note's text", default: false },
           { type: "toggle", key: "showUnlisted", displayName: "Also show fields this view does not list", default: true },
           { type: "multitext", key: "hiddenProperties", displayName: "Never show" },
@@ -838,9 +1003,20 @@ class DecisionView extends BasesView {
       },
       {
         type: "group",
+        displayName: "Linked record",
+        items: [
+          { type: "property", key: "linkedProperty", displayName: "Link to the other note", placeholder: "None" },
+          { type: "multitext", key: "linkedFirst", displayName: "Shown first in the linked box (this view's properties)" },
+          { type: "multitext", key: "linkedHidden", displayName: "Never show from the linked note" },
+          { type: "toggle", key: "linkedShowBody", displayName: "Show the linked note's text", default: false },
+          { type: "multitext", key: "linkedLabelPrefixes", displayName: "Prefixes to drop from the linked note's property names" },
+        ],
+      },
+      {
+        type: "group",
         displayName: "Deciding",
         items: [
-          { type: "multitext", key: "inputProperties", displayName: "Properties you fill in" },
+          { type: "multitext", key: "inputProperties", displayName: "Properties you fill in (linked.name saves on the linked note)" },
           { type: "multitext", key: "choiceLists", displayName: "Choices (property: a | b | c)" },
           { type: "multitext", key: "referenceValues", displayName: "Also mark the value of (property: other property)" },
           { type: "property", key: "doneProperty", displayName: "Done checkbox", placeholder: "None" },

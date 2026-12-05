@@ -92,3 +92,15 @@ export function dropLeadingTitle(markdown: string): string {
   const match = /^\s*# [^\n]*(\n|$)/.exec(markdown);
   return match ? markdown.slice(match[0].length).replace(/^\s*\n/, "") : markdown;
 }
+
+/** "agent_hq" -> "Agent hq": a readable label for a property that has no display name. */
+export function humanize(key: string): string {
+  const words = key.replace(/[_-]+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : key;
+}
+
+/** The link target inside "[[folder/note|Alias]]" or "[[folder/note]]", or null when the text is not one wikilink. */
+export function wikilinkTarget(text: string): string | null {
+  const match = /^\s*\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]+)?\]\]\s*$/.exec(text);
+  return match ? match[1].trim() : null;
+}

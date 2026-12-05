@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- A property you fill in can live on the linked note: list it as `linked.<name>` under "Properties you fill in" and its control saves on that note, with a line saying where it saves. One value, kept in one place, with no copy on the record.
+- "Show the linked note's text" renders the linked note's body inside its box.
+- "Box the record's fields under this heading" (`recordLabel`) puts the record's own fields in a named box.
+- A linked record's box: name the property that links to another note ("Link to the other note") and the detail shows that note's properties in their own box, marked with the note's name and path, so data from another source reads as such. "Shown first in the linked box" moves this view's own properties (formulas that read the linked note) into the box; "Never show from the linked note" leaves properties out.
+
 ## 0.2.6
 
 - Field labels are in sentence case, not capitals, and fields have more room between them.

@@ -5,11 +5,13 @@ import {
   compareText,
   dateBoxValue,
   dropLeadingTitle,
+  humanize,
   inputKind,
   parseChoiceList,
   plainText,
   stripFrontmatter,
   toggleInList,
+  wikilinkTarget,
 } from "../src/text.ts";
 
 test("plainText turns wikilinks into names", () => {
@@ -81,4 +83,14 @@ test("dropLeadingTitle removes only a first-line level-1 heading", () => {
   assert.equal(dropLeadingTitle("\n# Title\nBody"), "Body");
   assert.equal(dropLeadingTitle("## Section\nBody"), "## Section\nBody");
   assert.equal(dropLeadingTitle("Body\n# Later heading\n"), "Body\n# Later heading\n");
+});
+
+test("humanize and wikilinkTarget", () => {
+  assert.equal(humanize("agent_hq"), "Agent hq");
+  assert.equal(humanize("stack-detail"), "Stack detail");
+  assert.equal(wikilinkTarget("[[companies/globex]]"), "companies/globex");
+  assert.equal(wikilinkTarget("[[companies/globex|Globex]]"), "companies/globex");
+  assert.equal(wikilinkTarget("[[note#Heading]]"), "note");
+  assert.equal(wikilinkTarget("see [[a]] and [[b]]"), null);
+  assert.equal(wikilinkTarget("plain"), null);
 });

@@ -511,3 +511,105 @@
 .decision-maker-items li {
   margin-bottom: var(--size-4-2);
 }
+
+/* The linked record's box: another note's data, marked as such by its accent edge and its "from" line. */
+.decision-maker-linked {
+  margin-top: var(--size-4-6);
+  border: 1px solid var(--background-modifier-border);
+  border-left: 4px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  background: var(--background-primary-alt);
+  max-width: calc(75ch + 2 * var(--size-4-4));
+  overflow: hidden;
+}
+
+.decision-maker-linked-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--size-2-3) var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-4);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-weight: var(--font-semibold);
+}
+
+.decision-maker-linked-icon {
+  align-self: center;
+  display: inline-flex;
+  color: var(--interactive-accent);
+}
+
+.decision-maker-linked-icon .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.decision-maker-linked-kind {
+  color: var(--text-muted);
+}
+
+.decision-maker-linked-source {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: normal;
+}
+
+.decision-maker-linked-body {
+  padding: var(--size-4-4);
+}
+
+.decision-maker-linked-body > :last-child,
+.decision-maker-linked-body .decision-maker-long .decision-maker-fact:last-child {
+  margin-bottom: 0;
+}
+
+/* The record's own fields, boxed and named when the view asks for it. */
+.decision-maker-record {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  max-width: calc(75ch + 2 * var(--size-4-4));
+  overflow: hidden;
+}
+
+.decision-maker-record-head {
+  padding: var(--size-4-2) var(--size-4-4);
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.decision-maker-record-body {
+  padding: var(--size-4-4);
+}
+
+.decision-maker-record-body > :last-child {
+  margin-bottom: 0;
+}
+
+.decision-maker-linked-note {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.decision-maker-linked-note > .decision-maker-label {
+  margin: 0;
+  padding: var(--size-4-2) var(--size-4-4) 0;
+}
+
+.decision-maker-linked-note .decision-maker-note-text {
+  background: transparent;
+}
+
+/* A control that saves on the linked note carries that note's accent edge and says where it saves. */
+.decision-maker-field.is-linked {
+  padding-left: var(--size-4-2);
+  border-left: 4px solid var(--interactive-accent);
+}
+
+.decision-maker-linked-target {
+  margin-bottom: var(--size-2-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}

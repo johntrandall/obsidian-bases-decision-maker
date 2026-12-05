@@ -66,14 +66,9 @@ views:
       - meets_spec
       - source
       - contact
-      - formula.vendor_fit
-      - formula.vendor_rating_from_card
       - sort_rating
       - received
-      - formula.vendor_does
-      - formula.vendor_fit_why
       - my_rating
-      - my_vendor_rating
       - shortlist
       - my_note
       - needs_review
@@ -91,16 +86,28 @@ views:
       - source
     inputProperties:
       - my_rating
-      - my_vendor_rating
+      - linked.vendor_rating
       - shortlist
       - my_note
     choiceLists:
       - "my_rating: 1 — Top | 2 — High | 3 — Above normal | 4 — Normal | 5 — Low | 6 — Rejected"
-      - "my_vendor_rating: 1 — Top | 2 — High | 3 — Above normal | 4 — Normal | 5 — Low | 6 — Rejected"
-    referenceValues:
-      - "my_vendor_rating: formula.vendor_rating_from_card"
+      - "vendor_rating: 1 — Top | 2 — High | 3 — Above normal | 4 — Normal | 5 — Low | 6 — Rejected"
     hiddenProperties:
       - type
+      - formula.vendor_rating_from_card
+      - my_vendor_rating
+    linkedProperty: note.vendor
+    linkedFirst:
+      - formula.vendor_does
+      - formula.vendor_fit
+      - formula.vendor_fit_why
+    linkedHidden:
+      - type
+      - what_they_do
+      - fit
+      - fit_why
+    linkedShowBody: true
+    recordLabel: Quote
     doneProperty: note.needs_review
     doneWhen: unticked
     doneLabel: Reviewed

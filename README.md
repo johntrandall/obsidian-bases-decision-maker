@@ -46,9 +46,15 @@ Set in the view's settings menu, stored on the view in the `.base` file.
 | Also show fields this view does not list | `showUnlisted` | On by default: any other note or formula property that holds a value appears after the listed ones, so a field added to the records later is not missed |
 | Never show | `hiddenProperties` | Property names left out of the detail |
 | Shown last | `footerProperties` | Property names shown at the very bottom of the detail, under the note's text (a log, an audit trail) |
-| Properties you fill in | `inputProperties` | Property names that get a control in the panel; note properties only |
+| Properties you fill in | `inputProperties` | Property names that get a control in the panel; note properties only. `linked.<name>` is a property of the linked note: its control reads and saves there, so a value that belongs to the other note (a vendor's rating) is kept once, on that note |
 | Choices | `choiceLists` | Lines of `property: a \| b \| c`. Lists defined in the Custom Selectors plugin are picked up without this |
 | Also mark the value of | `referenceValues` | Lines of `property: other property`. The other property's value (usually a formula reading a linked note) is outlined on the buttons, so you see the value that already stands without a copy being written to the record |
+| Link to the other note | `linkedProperty` | A property holding a link to another note (a quote's vendor). The detail then shows that note's properties in a box of their own, headed by the note's name and path |
+| Shown first in the linked box | `linkedFirst` | This view's properties (usually formulas that read the linked note) to draw inside that box, not among the record's own fields |
+| Never show from the linked note | `linkedHidden` | Property names of the linked note to leave out |
+| Show the linked note's text | `linkedShowBody` | Render the linked note's body inside its box |
+| Prefixes to drop | `linkedLabelPrefixes` | A linked note's property is labelled by its display name in this Base when it has one, otherwise by its own name made readable; a prefix listed here is dropped first (`agent_hq` reads "Hq") |
+| Box the record's fields under this heading | `recordLabel` | Puts the record's own fields in a named box (for example "Quote") |
 | Done checkbox | `doneProperty` | The checkbox the done button sets |
 | A record is done when the checkbox is | `doneWhen` | `ticked` (default) or `unticked` |
 | Done button label | `doneLabel` | Default "Done" |
