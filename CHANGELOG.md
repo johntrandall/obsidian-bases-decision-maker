@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- The body sits in its own box, headed by its label, so the note's text reads as a document apart from the record's fields.
+
 ## 0.2.3
 
 - Headings inside the body are drawn at text size, so a section heading no longer outweighs the record's title and field labels.

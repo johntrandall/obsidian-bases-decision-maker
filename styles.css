@@ -350,11 +350,25 @@
   width: 100%;
 }
 
+/* The body is a document inside the record: it sits in its own box, with its label as the box's heading. */
 .decision-maker-note {
   margin-top: var(--size-4-4);
-  padding-top: var(--size-4-3);
-  border-top: 1px solid var(--background-modifier-border);
-  max-width: 75ch;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  max-width: calc(75ch + 2 * var(--size-4-4));
+  overflow: hidden;
+}
+
+.decision-maker-note > .decision-maker-label {
+  margin: 0;
+  padding: var(--size-4-2) var(--size-4-4);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.decision-maker-note-text {
+  padding: var(--size-4-2) var(--size-4-4) var(--size-4-3);
+  background: var(--background-primary);
 }
 
 .decision-maker-note-text > :first-child {
@@ -413,8 +427,6 @@
 
 .decision-maker-footer-facts {
   margin-top: var(--size-4-4);
-  padding-top: var(--size-4-3);
-  border-top: 1px solid var(--background-modifier-border);
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
