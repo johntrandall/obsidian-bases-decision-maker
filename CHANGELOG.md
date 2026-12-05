@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Fields the view does not list now show up on their own, after the listed ones, when they hold a value; file properties are left out. "Never show" (`hiddenProperties`) excludes a field, and "Also show fields this view does not list" (`showUnlisted`) switches the behaviour off.
+
 ## 0.2.4
 
 - The body sits in its own box, headed by its label, so the note's text reads as a document apart from the record's fields.

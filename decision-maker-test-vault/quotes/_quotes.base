@@ -99,6 +99,8 @@ views:
       - "my_vendor_rating: 1 — Top | 2 — High | 3 — Above normal | 4 — Normal | 5 — Low | 6 — Rejected"
     referenceValues:
       - "my_vendor_rating: formula.vendor_rating_from_card"
+    hiddenProperties:
+      - type
     doneProperty: note.needs_review
     doneWhen: unticked
     doneLabel: Reviewed

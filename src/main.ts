@@ -463,6 +463,23 @@ class DecisionView extends BasesView {
       fact.createDiv({ cls: "decision-maker-label", text: label });
       this.renderFact(fact.createDiv({ cls: "decision-maker-value" }), entry, id, value as Value);
     }
+    // Fields the view does not list show up on their own (a field added to the records next week is not missed),
+    // after the listed ones, unless the view hides them. Blank ones are left out without a mention.
+    if (this.config.get("showUnlisted") !== false) {
+      const listed = new Set<string>(this.config.getOrder());
+      const hidden = new Set<string>(this.propertyListOption("hiddenProperties"));
+      for (const id of this.allProperties) {
+        if (listed.has(id) || hidden.has(id) || footerIds.has(id) || inputIds.has(id)) continue;
+        if (id === titleId || id === subtitleId || id === linkId || id === doneId) continue;
+        if (parsePropertyId(id).type === "file") continue;
+        const value = entry.getValue(id);
+        if (this.isEmpty(value)) continue;
+        const isLong = (value as Value).toString().length > 48;
+        const fact = (isLong ? longEl : shortEl).createDiv({ cls: "decision-maker-fact is-unlisted" });
+        fact.createDiv({ cls: "decision-maker-label", text: this.config.getDisplayName(id) });
+        this.renderFact(fact.createDiv({ cls: "decision-maker-value" }), entry, id, value as Value);
+      }
+    }
     if (!shortEl.childElementCount) shortEl.remove();
     if (!longEl.childElementCount) longEl.remove();
     if (emptyNames.length) {
@@ -813,6 +830,8 @@ class DecisionView extends BasesView {
           { type: "property", key: "linkProperty", displayName: "Link to open with O", placeholder: "None" },
           { type: "multitext", key: "listProperties", displayName: "Also shown in the list" },
           { type: "toggle", key: "showBody", displayName: "Show the note's text", default: false },
+          { type: "toggle", key: "showUnlisted", displayName: "Also show fields this view does not list", default: true },
+          { type: "multitext", key: "hiddenProperties", displayName: "Never show" },
           { type: "text", key: "bodyLabel", displayName: "Heading over the note's text", placeholder: "Body" },
           { type: "multitext", key: "footerProperties", displayName: "Shown last, under the note's text" },
         ],

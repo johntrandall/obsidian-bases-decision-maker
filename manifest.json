@@ -1,7 +1,7 @@
 {
 	"id": "decision-maker",
 	"name": "Bases Decision Maker",
-	"version": "0.2.4",
+	"version": "0.2.5",
 	"minAppVersion": "1.10.2",
 	"description": "Adds a Decision maker layout to Bases: a list of records beside one record's full detail, with choice buttons, checkboxes, notes, and keyboard shortcuts for deciding on a queue one record at a time.",
 	"author": "John Randall",

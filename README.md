@@ -43,6 +43,8 @@ Set in the view's settings menu, stored on the view in the `.base` file.
 | Also shown in the list | `listProperties` | Property names shown as chips on each list row |
 | Show the note's text | `showBody` | Render the note's body (everything after the frontmatter) as Markdown under the facts; a first-line `# Heading` is left out because it repeats the title |
 | Heading over the note's text | `bodyLabel` | Default "Body" |
+| Also show fields this view does not list | `showUnlisted` | On by default: any other note or formula property that holds a value appears after the listed ones, so a field added to the records later is not missed |
+| Never show | `hiddenProperties` | Property names left out of the detail |
 | Shown last | `footerProperties` | Property names shown at the very bottom of the detail, under the note's text (a log, an audit trail) |
 | Properties you fill in | `inputProperties` | Property names that get a control in the panel; note properties only |
 | Choices | `choiceLists` | Lines of `property: a \| b \| c`. Lists defined in the Custom Selectors plugin are picked up without this |
