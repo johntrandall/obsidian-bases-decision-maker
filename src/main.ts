@@ -23,6 +23,7 @@ import {
   dropLeadingTitle,
   humanize,
   inputKind,
+  nameMatcher,
   parseChoiceList,
   plainText,
   stripFrontmatter,
@@ -213,6 +214,8 @@ class DecisionView extends BasesView {
 
   private buildInputs(): InputSpec[] {
     const choices = this.choiceMap();
+    // "Always one value": a choice property that must never be written as a list, whatever Obsidian's type for it.
+    const isSingle = nameMatcher(this.listOption("singleChoiceProperties"));
     const specs: InputSpec[] = [];
     for (const name of this.listOption("inputProperties")) {
       const linked = /^linked\./.test(name);
@@ -228,7 +231,9 @@ class DecisionView extends BasesView {
           id,
           key,
           label: displayName && displayName !== key ? displayName : humanize(this.stripPrefix(key)),
-          kind: inputKind(this.propertyWidget(key), list.length > 0, false),
+          kind: ((kind) => (kind === "multi" && isSingle(id) ? "choice" : kind))(
+            inputKind(this.propertyWidget(key), list.length > 0, false),
+          ),
           choices: list,
           linked: true,
         });
@@ -236,7 +241,8 @@ class DecisionView extends BasesView {
       }
       const list = choices.get(key) ?? [];
       const anyBoolean = this.entries.some((entry) => typeof this.frontmatter(entry.file)[key] === "boolean");
-      const kind = inputKind(this.propertyWidget(key), list.length > 0, anyBoolean);
+      let kind = inputKind(this.propertyWidget(key), list.length > 0, anyBoolean);
+      if (kind === "multi" && isSingle(id)) kind = "choice";
       specs.push({ id, key, label: this.config.getDisplayName(id), kind, choices: list, linked: false });
     }
     return specs;
@@ -340,12 +346,12 @@ class DecisionView extends BasesView {
       add(this.config.getDisplayName(id), (value as Value).toString(), (el) => this.renderValue(el, value as Value));
     }
     if (file) {
-      const hidden = new Set(this.listOption("linkedHidden").map((name) => name.replace(/^note\./, "")));
+      const isHidden = nameMatcher(this.listOption("linkedHidden"));
       // A linked property with a control in the panel is shown there, not twice.
-      for (const input of this.inputs) if (input.linked) hidden.add(input.key);
+      const hidden = new Set<string>(this.inputs.filter((input) => input.linked).map((input) => input.key));
       const linked = this.frontmatter(file);
       for (const key of Object.keys(linked)) {
-        if (key === "position" || hidden.has(key)) continue;
+        if (key === "position" || hidden.has(key) || isHidden(`note.${key}`)) continue;
         const value = linked[key];
         const items = Array.isArray(value) ? asList(value) : null;
         const text = items ? items.map(plainText).join(", ") : value == null ? "" : plainText(String(value)).trim();
@@ -617,9 +623,9 @@ class DecisionView extends BasesView {
     // after the listed ones, unless the view hides them. Blank ones are left out without a mention.
     if (this.config.get("showUnlisted") !== false) {
       const listed = new Set<string>(this.config.getOrder());
-      const hidden = new Set<string>(this.propertyListOption("hiddenProperties"));
+      const isHidden = nameMatcher(this.listOption("hiddenProperties"));
       for (const id of this.allProperties) {
-        if (listed.has(id) || hidden.has(id) || footerIds.has(id) || inputIds.has(id) || linkedFirstIds.has(id)) continue;
+        if (listed.has(id) || isHidden(id) || footerIds.has(id) || inputIds.has(id) || linkedFirstIds.has(id)) continue;
         if (id === titleId || id === subtitleId || id === linkId || id === doneId) continue;
         if (parsePropertyId(id).type === "file") continue;
         const value = entry.getValue(id);
@@ -765,6 +771,17 @@ class DecisionView extends BasesView {
         if (hint) keys.push([hint, `Type in ${input.label}`]);
         textCount++;
         this.fieldLabel(field, input.label, hint);
+        const answerId = references.get(input.key);
+        if (answerId) {
+          // "Also mark the value of" on a box: the other property is shown under it (an answer to what was typed).
+          window.setTimeout(() => {
+            const value = entry.getValue(answerId);
+            if (this.isEmpty(value) || !field.isConnected) return;
+            const answer = field.createDiv({ cls: "decision-maker-answer" });
+            answer.createDiv({ cls: "decision-maker-label", text: this.config.getDisplayName(answerId) });
+            this.renderFact(answer.createDiv({ cls: "decision-maker-value" }), entry, answerId, value as Value);
+          }, 0);
+        }
         if (input.kind === "text") {
           const area = field.createEl("textarea", { cls: "decision-maker-text" });
           let saved = (current == null ? "" : asList(current).join("\n")).trim();
@@ -1053,6 +1070,7 @@ class DecisionView extends BasesView {
         items: [
           { type: "multitext", key: "inputProperties", displayName: "Properties you fill in (linked.name saves on the linked note)" },
           { type: "multitext", key: "choiceLists", displayName: "Choices (property: a | b | c)" },
+          { type: "multitext", key: "singleChoiceProperties", displayName: "Always one value, never a list" },
           { type: "multitext", key: "referenceValues", displayName: "Also mark the value of (property: other property)" },
           { type: "property", key: "doneProperty", displayName: "Done checkbox", placeholder: "None" },
           {

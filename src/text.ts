@@ -104,3 +104,16 @@ export function wikilinkTarget(text: string): string | null {
   const match = /^\s*\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]+)?\]\]\s*$/.exec(text);
   return match ? match[1].trim() : null;
 }
+
+/**
+ * A test for property names against a list of names and patterns. "*" stands for any run of characters
+ * ("*_seen", "agent_*"). An entry without a "note.", "formula." or "file." prefix means a note property.
+ */
+export function nameMatcher(patterns: string[]): (propertyId: string) => boolean {
+  const tests = patterns
+    .map((pattern) => pattern.trim())
+    .filter((pattern) => pattern.length > 0)
+    .map((pattern) => (/^(note|formula|file)\./.test(pattern) ? pattern : `note.${pattern}`))
+    .map((pattern) => new RegExp(`^${pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`));
+  return (propertyId) => tests.some((test) => test.test(propertyId));
+}

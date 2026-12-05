@@ -44,11 +44,12 @@ Set in the view's settings menu, stored on the view in the `.base` file.
 | Show the note's text | `showBody` | Render the note's body (everything after the frontmatter) as Markdown under the facts; a first-line `# Heading` is left out because it repeats the title |
 | Heading over the note's text | `bodyLabel` | Default "Body" |
 | Also show fields this view does not list | `showUnlisted` | On by default: any other note or formula property that holds a value appears after the listed ones, so a field added to the records later is not missed |
-| Never show | `hiddenProperties` | Property names left out of the detail |
+| Never show | `hiddenProperties` | Property names left out of the detail; `*` stands for any run of characters (`*_seen`) |
 | Shown last | `footerProperties` | Property names shown at the very bottom of the detail, under the note's text (a log, an audit trail) |
 | Properties you fill in | `inputProperties` | Property names that get a control in the panel; note properties only. `linked.<name>` is a property of the linked note: its control reads and saves there, so a value that belongs to the other note (a vendor's rating) is kept once, on that note |
 | Choices | `choiceLists` | Lines of `property: a \| b \| c`. Lists defined in the Custom Selectors plugin are picked up without this |
-| Also mark the value of | `referenceValues` | Lines of `property: other property`. The other property's value (usually a formula reading a linked note) is outlined on the buttons, so you see the value that already stands without a copy being written to the record |
+| Always one value | `singleChoiceProperties` | Choice properties (names or `*` patterns) that are written as one value even when Obsidian types them as a List |
+| Also mark the value of | `referenceValues` | Lines of `property: other property`. The other property's value (usually a formula reading a linked note) is outlined on the buttons, so you see the value that already stands without a copy being written to the record. For a text, number, or date box, the other property's value is shown under the box |
 | Link to the other note | `linkedProperty` | A property holding a link to another note (a quote's vendor). The detail then shows that note's properties in a box of their own, headed by the note's name and path |
 | Where the linked box goes | `linkedPosition` | `last` (default): under the body and the shown-last fields. `afterRecord`: right under the record's fields |
 | Shown first in the linked box | `linkedFirst` | This view's properties (usually formulas that read the linked note) to draw inside that box, not among the record's own fields |

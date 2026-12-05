@@ -7,6 +7,7 @@ import {
   dropLeadingTitle,
   humanize,
   inputKind,
+  nameMatcher,
   parseChoiceList,
   plainText,
   stripFrontmatter,
@@ -93,4 +94,17 @@ test("humanize and wikilinkTarget", () => {
   assert.equal(wikilinkTarget("[[note#Heading]]"), "note");
   assert.equal(wikilinkTarget("see [[a]] and [[b]]"), null);
   assert.equal(wikilinkTarget("plain"), null);
+});
+
+test("nameMatcher: exact names and * patterns, note properties by default", () => {
+  const hidden = nameMatcher(["type", "*_seen", "formula.helper_*", "file.mtime"]);
+  assert.equal(hidden("note.type"), true);
+  assert.equal(hidden("note.types"), false);
+  assert.equal(hidden("note.agent_revise_request_seen"), true);
+  assert.equal(hidden("note.seen"), false);
+  assert.equal(hidden("formula.helper_rank"), true);
+  assert.equal(hidden("formula.type"), false);
+  assert.equal(hidden("file.mtime"), true);
+  assert.equal(nameMatcher([])("note.anything"), false);
+  assert.equal(nameMatcher(["a.b"])("note.aXb"), false);
 });

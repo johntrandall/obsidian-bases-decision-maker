@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+
+- "Always one value, never a list" (`singleChoiceProperties`): a choice property named here gets single-choice buttons and is written as one value even when Obsidian types it as a List.
+- "Never show" and "Never show from the linked note" take patterns: `*` stands for any run of characters (`*_seen`).
+- "Also mark the value of" works for boxes too: the other property's value is shown under the box (an answer to what was typed).
+
 ## 0.3.2
 
 - Controls that save on the linked note have a panel of their own, beside the linked note's box and level with its top; the main panel keeps the record's own controls and the done button.

@@ -651,3 +651,11 @@
     display: none;
   }
 }
+
+.decision-maker-answer {
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  font-size: var(--font-ui-small);
+}
