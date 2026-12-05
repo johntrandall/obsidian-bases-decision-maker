@@ -659,3 +659,23 @@
   background: var(--background-primary);
   font-size: var(--font-ui-small);
 }
+
+/* The linked note's own done button, and the badge that says so at the top of the record. */
+.decision-maker-linked-done .decision-maker-done {
+  width: 100%;
+}
+
+.decision-maker-done.is-done {
+  color: var(--text-muted);
+}
+
+.decision-maker-done-badge {
+  margin-left: var(--size-4-2);
+  padding: 1px var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-success, var(--interactive-accent));
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}

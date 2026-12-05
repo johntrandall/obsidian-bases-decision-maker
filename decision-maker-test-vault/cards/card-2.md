@@ -1,8 +1,8 @@
 ---
 type: card
-title: "Retire the old intake folder"
+title: Retire the old intake folder
 area: cleanup
-summary: "The old intake folder has had no new notes since October."
+summary: The old intake folder has had no new notes since October.
 verdict:
 labels: []
 revisit_on:

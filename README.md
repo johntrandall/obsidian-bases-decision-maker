@@ -55,6 +55,7 @@ Set in the view's settings menu, stored on the view in the `.base` file.
 | Shown first in the linked box | `linkedFirst` | This view's properties (usually formulas that read the linked note) to draw inside that box, not among the record's own fields |
 | Never show from the linked note | `linkedHidden` | Property names of the linked note to leave out |
 | Show the linked note's text | `linkedShowBody` | Render the linked note's body inside its box |
+| Done checkbox on the linked note | `linkedDoneProperty`, `linkedDoneWhen`, `linkedDoneLabel` | A checkbox property of the linked note that gets a done button of its own in the linked note's panel (Shift+R). A record whose linked note is already done shows a badge beside its subtitle |
 | Prefixes to drop | `linkedLabelPrefixes` | A linked note's property is labelled by its display name in this Base when it has one, otherwise by its own name made readable; a prefix listed here is dropped first (`agent_hq` reads "Hq") |
 | Box the record's fields under this heading | `recordLabel` | Puts the record's own fields in a named box (for example "Quote") |
 | Done checkbox | `doneProperty` | The checkbox the done button sets |
@@ -75,6 +76,7 @@ Give the view a filter on the done checkbox and a finished record leaves the lis
 | ⌘ Enter | In a box: save and done |
 | ? | Show or hide the key list in the panel |
 | R | Done, and move to the next record |
+| Shift R | Mark the linked note done (again undoes) |
 | U | Undo the last done |
 | O | Open the link |
 | Enter | Open the record's note in a new tab |

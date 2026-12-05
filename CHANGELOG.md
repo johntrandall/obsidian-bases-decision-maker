@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- The linked note can have its own done button ("Done checkbox on the linked note", `linkedDoneProperty`): a button in the linked note's panel, Shift+R on the keyboard, and a badge beside the subtitle on every record whose linked note is already done.
+
 ## 0.3.3
 
 - "Always one value, never a list" (`singleChoiceProperties`): a choice property named here gets single-choice buttons and is written as one value even when Obsidian types it as a List.

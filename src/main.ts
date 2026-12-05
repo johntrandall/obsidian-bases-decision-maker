@@ -300,6 +300,29 @@ class DecisionView extends BasesView {
     return target ? this.app.metadataCache.getFirstLinkpathDest(target, entry.file.path) : null;
   }
 
+  /** The linked note's own done mark ("Reviewed" for a company): its property name and the value that means done. */
+  private linkedDone(): { key: string; id: BasesPropertyId; target: boolean; label: string } | null {
+    const name = this.config.get("linkedDoneProperty");
+    if (typeof name !== "string" || !name.trim() || !this.config.getAsPropertyId("linkedProperty")) return null;
+    const key = name.trim().replace(/^(linked|note)\./, "");
+    const label = this.config.get("linkedDoneLabel");
+    return {
+      key,
+      id: `note.${key}` as BasesPropertyId,
+      target: this.config.get("linkedDoneWhen") !== "unticked",
+      label: typeof label === "string" && label.trim() ? label.trim() : "Reviewed",
+    };
+  }
+
+  private toggleLinkedDone(): void {
+    const entry = this.entries[this.selectedIndex];
+    const done = this.linkedDone();
+    const file = entry ? this.linkedFile(entry) : null;
+    if (!done || !file) return;
+    const isDone = this.frontmatter(file)[done.key] === done.target;
+    void this.write(file, done.id, isDone ? !done.target : done.target);
+  }
+
   /** The file an input reads and writes: the record's own note, or the linked note for a "linked." input. */
   private targetFile(entry: BasesEntry, input: InputSpec): TFile | null {
     return input.linked ? this.linkedFile(entry) : entry.file;
@@ -349,6 +372,8 @@ class DecisionView extends BasesView {
       const isHidden = nameMatcher(this.listOption("linkedHidden"));
       // A linked property with a control in the panel is shown there, not twice.
       const hidden = new Set<string>(this.inputs.filter((input) => input.linked).map((input) => input.key));
+      const doneMark = this.linkedDone();
+      if (doneMark) hidden.add(doneMark.key);
       const linked = this.frontmatter(file);
       for (const key of Object.keys(linked)) {
         if (key === "position" || hidden.has(key) || isHidden(`note.${key}`)) continue;
@@ -571,6 +596,13 @@ class DecisionView extends BasesView {
       } else {
         this.renderValue(subtitleEl, subtitleValue);
       }
+    }
+    const linkedDone = this.linkedDone();
+    const linkedForBadge = linkedDone ? this.linkedFile(entry) : null;
+    if (linkedDone && linkedForBadge && this.frontmatter(linkedForBadge)[linkedDone.key] === linkedDone.target) {
+      // Seen at once, at the top of every record of an already-reviewed linked note.
+      const subtitleEl = heading.querySelector(".decision-maker-subtitle") ?? heading.createDiv({ cls: "decision-maker-subtitle" });
+      subtitleEl.createSpan({ cls: "decision-maker-done-badge", text: `✓ ${linkedDone.label}` });
     }
     const actions = header.createDiv({ cls: "decision-maker-actions" });
     const link = this.text(entry, linkId);
@@ -828,6 +860,15 @@ class DecisionView extends BasesView {
     if (linkId) keys.push(["O", `Open ${this.config.getDisplayName(linkId)}`]);
     keys.push(["Enter", "Open the note in a new tab"], ["?", "Show or hide this list"]);
 
+    const linkedPanelEl = linkedPanel as HTMLElement | null;
+    if (linkedPanelEl && linkedDone && linkedNote) {
+      const isDone = this.frontmatter(linkedNote)[linkedDone.key] === linkedDone.target;
+      const field = linkedPanelEl.createDiv({ cls: "decision-maker-field decision-maker-linked-done" });
+      const button = field.createEl("button", { cls: isDone ? "decision-maker-done is-done" : "mod-cta decision-maker-done" });
+      button.setText(isDone ? `✓ ${linkedDone.label} (⇧R undoes)` : `${linkedDone.label} (⇧R)`);
+      button.addEventListener("click", () => this.toggleLinkedDone());
+      keys.push(["⇧ R", `${this.config.getDisplayName(linkedId as BasesPropertyId)}: ${linkedDone.label.toLowerCase()} (again undoes)`]);
+    }
     const filledLinkedPanel = linkedPanel as HTMLElement | null;
     if (filledLinkedPanel && !filledLinkedPanel.querySelector(".decision-maker-field")) {
       // No control saves on the linked note: an empty spacer keeps the box's width in line with the row above.
@@ -987,7 +1028,13 @@ class DecisionView extends BasesView {
       event.preventDefault();
       return;
     }
-    if (event.shiftKey) return;
+    if (event.shiftKey) {
+      if (event.key === "R") {
+        this.toggleLinkedDone();
+        event.preventDefault();
+      }
+      return;
+    }
 
     switch (event.key) {
       case "j":
@@ -1061,6 +1108,15 @@ class DecisionView extends BasesView {
           { type: "multitext", key: "linkedFirst", displayName: "Shown first in the linked box (this view's properties)" },
           { type: "multitext", key: "linkedHidden", displayName: "Never show from the linked note" },
           { type: "toggle", key: "linkedShowBody", displayName: "Show the linked note's text", default: false },
+          { type: "text", key: "linkedDoneProperty", displayName: "Done checkbox on the linked note", placeholder: "None" },
+          {
+            type: "dropdown",
+            key: "linkedDoneWhen",
+            displayName: "The linked note is done when the checkbox is",
+            default: "ticked",
+            options: { ticked: "Ticked", unticked: "Unticked" },
+          },
+          { type: "text", key: "linkedDoneLabel", displayName: "Linked done button label", placeholder: "Reviewed" },
           { type: "multitext", key: "linkedLabelPrefixes", displayName: "Prefixes to drop from the linked note's property names" },
         ],
       },
