@@ -636,7 +636,8 @@ class DecisionView extends BasesView {
       own.createDiv({ cls: "decision-maker-blank", text: `Blank: ${emptyNames.join(" · ")}` });
     }
 
-    if (linkedId) this.renderLinked(facts, entry, linkedId, linkedFirst);
+    const linkedLast = this.config.get("linkedPosition") !== "afterRecord";
+    if (linkedId && !linkedLast) this.renderLinked(facts, entry, linkedId, linkedFirst);
 
     // Order at the foot of the facts: the note's text, then the "shown last" properties (a log, an audit trail).
     const noteSlot = facts.createDiv();
@@ -651,6 +652,7 @@ class DecisionView extends BasesView {
       }
       if (!footerEl.childElementCount) footerEl.remove();
     }
+    if (linkedId && linkedLast) this.renderLinked(facts, entry, linkedId, linkedFirst);
     if (this.config.get("showBody") === true) {
       void this.app.vault.cachedRead(entry.file).then((text) => {
         if (token !== this.detailToken) return; // another record is on screen by now
@@ -1006,6 +1008,13 @@ class DecisionView extends BasesView {
         displayName: "Linked record",
         items: [
           { type: "property", key: "linkedProperty", displayName: "Link to the other note", placeholder: "None" },
+          {
+            type: "dropdown",
+            key: "linkedPosition",
+            displayName: "Where the linked box goes",
+            default: "last",
+            options: { last: "Last, under the body and the shown-last fields", afterRecord: "Right under the record's fields" },
+          },
           { type: "multitext", key: "linkedFirst", displayName: "Shown first in the linked box (this view's properties)" },
           { type: "multitext", key: "linkedHidden", displayName: "Never show from the linked note" },
           { type: "toggle", key: "linkedShowBody", displayName: "Show the linked note's text", default: false },

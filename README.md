@@ -50,6 +50,7 @@ Set in the view's settings menu, stored on the view in the `.base` file.
 | Choices | `choiceLists` | Lines of `property: a \| b \| c`. Lists defined in the Custom Selectors plugin are picked up without this |
 | Also mark the value of | `referenceValues` | Lines of `property: other property`. The other property's value (usually a formula reading a linked note) is outlined on the buttons, so you see the value that already stands without a copy being written to the record |
 | Link to the other note | `linkedProperty` | A property holding a link to another note (a quote's vendor). The detail then shows that note's properties in a box of their own, headed by the note's name and path |
+| Where the linked box goes | `linkedPosition` | `last` (default): under the body and the shown-last fields. `afterRecord`: right under the record's fields |
 | Shown first in the linked box | `linkedFirst` | This view's properties (usually formulas that read the linked note) to draw inside that box, not among the record's own fields |
 | Never show from the linked note | `linkedHidden` | Property names of the linked note to leave out |
 | Show the linked note's text | `linkedShowBody` | Render the linked note's body inside its box |

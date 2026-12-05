@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- The linked record's box goes last, under the body and the "shown last" fields; "Where the linked box goes" (`linkedPosition: afterRecord`) puts it back under the record's fields.
+
 ## 0.3.0
 
 - A property you fill in can live on the linked note: list it as `linked.<name>` under "Properties you fill in" and its control saves on that note, with a line saying where it saves. One value, kept in one place, with no copy on the record.
