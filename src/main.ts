@@ -752,7 +752,11 @@ class DecisionView extends BasesView {
     let choiceCount = 0;
     let toggleCount = 0;
     let textCount = 0;
-    const keys: [string, string][] = [["J / K, ↓ / ↑", "Next / previous record"]];
+    // Keys are listed where they act: the record's under the record's controls, the linked note's under its own,
+    // and the ones that act on neither (moving, opening, this list) under "Everywhere".
+    const keys: [string, string][] = [];
+    const linkedKeys: [string, string][] = [];
+    const globalKeys: [string, string][] = [["J / K, ↓ / ↑", "Next / previous record"]];
     const references = this.referenceMap();
     if (!this.inputs.length && !doneId) {
       panel.createDiv({
@@ -777,7 +781,12 @@ class DecisionView extends BasesView {
         const last = Math.min(input.choices.length, 9);
         const hint = choiceCount === 0 ? `1–${last}` : choiceCount === 1 ? `⇧ 1–${last}` : "";
         choiceCount++;
-        if (hint) keys.push([hint, input.kind === "multi" ? `${input.label} (several)` : `${input.label} (again clears)`]);
+        if (hint) {
+          (input.linked ? linkedKeys : keys).push([
+            hint,
+            input.kind === "multi" ? `${input.label} (several)` : `${input.label} (again clears)`,
+          ]);
+        }
         this.fieldLabel(field, input.label, hint);
         const buttons = field.createDiv({ cls: "decision-maker-choices" });
         const held = asList(current);
@@ -805,7 +814,7 @@ class DecisionView extends BasesView {
         }
       } else if (input.kind === "toggle") {
         const hint = toggleCount === 0 ? "X" : "";
-        if (hint) keys.push([hint, input.label]);
+        if (hint) (input.linked ? linkedKeys : keys).push([hint, input.label]);
         toggleCount++;
         const label = field.createEl("label", { cls: "decision-maker-toggle" });
         const box = label.createEl("input", { type: "checkbox" });
@@ -818,7 +827,7 @@ class DecisionView extends BasesView {
         });
       } else {
         const hint = textCount === 0 ? "N" : "";
-        if (hint) keys.push([hint, `Type in ${input.label}`]);
+        if (hint) (input.linked ? linkedKeys : keys).push([hint, `Type in ${input.label}`]);
         textCount++;
         this.fieldLabel(field, input.label, hint);
         const answerId = references.get(input.key);
@@ -871,12 +880,12 @@ class DecisionView extends BasesView {
       }
     }
     if (textCount) {
-      keys.push(["Esc", "Leave a box (it saves)"]);
+      globalKeys.push(["Esc", "Leave a box (it saves)"]);
       keys.push(["⌘ Enter", `In a box: save and ${doneId ? this.doneLabel().toLowerCase() : "next"}`]);
     }
     keys.push(["R", doneId ? this.doneLabel() : "Next"], ["U", "Undo the last done"]);
-    if (linkId) keys.push(["O", `Open ${this.config.getDisplayName(linkId)}`]);
-    keys.push(["Enter", "Open the note in a new tab"], ["?", "Show or hide this list"]);
+    if (linkId) globalKeys.push(["O", `Open ${this.config.getDisplayName(linkId)}`]);
+    globalKeys.push(["Enter", "Open the note in a new tab"], ["?", "Show or hide the key lists"]);
 
     const linkedPanelEl = linkedPanel as HTMLElement | null;
     if (linkedPanelEl && linkedDone && linkedNote) {
@@ -885,7 +894,7 @@ class DecisionView extends BasesView {
       const button = field.createEl("button", { cls: isDone ? "decision-maker-done is-done" : "mod-cta decision-maker-done" });
       button.setText(isDone ? `✓ ${linkedDone.label} (⇧R undoes)` : `${linkedDone.label} (⇧R)`);
       button.addEventListener("click", () => this.toggleLinkedDone());
-      keys.push(["⇧ R", `${this.config.getDisplayName(linkedId as BasesPropertyId)}: ${linkedDone.label.toLowerCase()} (again undoes)`]);
+      linkedKeys.push(["⇧ R", `${linkedDone.label} (again undoes)`]);
     }
     const filledLinkedPanel = linkedPanel as HTMLElement | null;
     if (filledLinkedPanel && !filledLinkedPanel.querySelector(".decision-maker-field")) {
@@ -902,14 +911,37 @@ class DecisionView extends BasesView {
       const undo = footer.createEl("button", { cls: "decision-maker-undo", text: "Undo (U)" });
       undo.addEventListener("click", () => void this.undo());
     }
-    const keysEl = panel.createEl("details", { cls: "decision-maker-keys" });
-    keysEl.open = this.keysOpen;
-    keysEl.createEl("summary", { text: "Keys" });
-    keysEl.addEventListener("toggle", () => (this.keysOpen = keysEl.open));
-    const table = keysEl.createDiv({ cls: "decision-maker-keys-table" });
-    for (const [key, meaning] of keys) {
-      table.createSpan({ cls: "decision-maker-key", text: key });
-      table.createSpan({ text: meaning });
+    const keyList = (parent: HTMLElement, groups: [string, [string, string][]][]) => {
+      const shown = groups.filter(([, rows]) => rows.length > 0);
+      if (!shown.length) return;
+      const keysEl = parent.createEl("details", { cls: "decision-maker-keys" });
+      keysEl.open = this.keysOpen;
+      keysEl.createEl("summary", { text: "Keys" });
+      keysEl.addEventListener("toggle", () => {
+        // One switch for every key list on the page.
+        if (this.keysOpen === keysEl.open) return;
+        this.keysOpen = keysEl.open;
+        this.detailEl.querySelectorAll("details.decision-maker-keys").forEach((el) => {
+          (el as HTMLDetailsElement).open = this.keysOpen;
+        });
+      });
+      for (const [heading, rows] of shown) {
+        if (heading) keysEl.createDiv({ cls: "decision-maker-keys-heading", text: heading });
+        const table = keysEl.createDiv({ cls: "decision-maker-keys-table" });
+        for (const [key, meaning] of rows) {
+          table.createSpan({ cls: "decision-maker-key", text: key });
+          table.createSpan({ text: meaning });
+        }
+      }
+    };
+    const recordName = typeof recordLabel === "string" && recordLabel.trim() ? recordLabel.trim() : "This record";
+    const linkedName = linkedId ? this.config.getDisplayName(linkedId) : "Linked note";
+    const linkedPanelNow = this.detailEl.querySelector<HTMLElement>(".decision-maker-panel.is-linked");
+    if (linkedPanelNow) {
+      keyList(panel, [[recordName, keys], ["Everywhere", globalKeys]]);
+      keyList(linkedPanelNow, [["", linkedKeys]]);
+    } else {
+      keyList(panel, [[recordName, keys], [linkedName, linkedKeys], ["Everywhere", globalKeys]]);
     }
     if (scrollTop) this.detailEl.scrollTop = scrollTop;
   }
@@ -1061,8 +1093,9 @@ class DecisionView extends BasesView {
     }
     if (event.key === "?") {
       this.keysOpen = !this.keysOpen;
-      const keysEl = this.detailEl.querySelector("details.decision-maker-keys");
-      if (keysEl instanceof HTMLDetailsElement) keysEl.open = this.keysOpen;
+      this.detailEl.querySelectorAll("details.decision-maker-keys").forEach((el) => {
+        (el as HTMLDetailsElement).open = this.keysOpen;
+      });
       event.preventDefault();
       return;
     }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- The key list is split by what the keys act on: the record's keys under the record's controls, the linked note's keys in the linked note's panel, and the rest under "Everywhere". `?` shows or hides them all.
+
 ## 0.4.0
 
 - The keys work as soon as the view's tab is in front, without clicking into the view first. They stay out of the way while you type, while a menu or dialog is open, and in every other tab and pane.

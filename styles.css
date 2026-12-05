@@ -684,3 +684,13 @@
   vertical-align: middle;
   font-size: var(--font-ui-small);
 }
+
+.decision-maker-keys-heading {
+  margin-top: var(--size-4-3);
+  color: var(--text-muted);
+  font-weight: var(--font-semibold);
+}
+
+.decision-maker-keys-heading + .decision-maker-keys-table {
+  margin-top: var(--size-2-3);
+}
