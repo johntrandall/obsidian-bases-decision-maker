@@ -1,6 +1,6 @@
 {
   "name": "obsidian-bases-decision-maker",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "A Decision maker layout for Obsidian Bases: decide on a queue of records one at a time.",
   "main": "main.js",
   "type": "module",

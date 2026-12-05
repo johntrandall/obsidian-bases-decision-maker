@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Controls that save on the linked note have a panel of their own, beside the linked note's box and level with its top; the main panel keeps the record's own controls and the done button.
+
 ## 0.3.1
 
 - The linked record's box goes last, under the body and the "shown last" fields; "Where the linked box goes" (`linkedPosition: afterRecord`) puts it back under the record's fields.

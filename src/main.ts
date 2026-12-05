@@ -636,13 +636,34 @@ class DecisionView extends BasesView {
       own.createDiv({ cls: "decision-maker-blank", text: `Blank: ${emptyNames.join(" · ")}` });
     }
 
+    // The linked note gets a row of its own: its box on the left and, level with the box's top, a panel of the
+    // controls that save on it. Placed last by default, or right under the record's fields.
     const linkedLast = this.config.get("linkedPosition") !== "afterRecord";
-    if (linkedId && !linkedLast) this.renderLinked(facts, entry, linkedId, linkedFirst);
+    const linkedNote = this.linkedFile(entry);
+    let tail = facts;
+    let linkedPanel: HTMLElement | null = null;
+    const addLinkedRow = () => {
+      if (!linkedId) return;
+      const row = this.detailEl.createDiv({ cls: "decision-maker-body is-linked-row" });
+      this.renderLinked(row.createDiv({ cls: "decision-maker-facts" }), entry, linkedId, linkedFirst);
+      linkedPanel = row.createDiv({ cls: "decision-maker-panel is-linked" });
+      const head = linkedPanel.createDiv({ cls: "decision-maker-linked-panel-head" });
+      head.setText(`${this.config.getDisplayName(linkedId)}: ${linkedNote ? linkedNote.basename : "none"}`);
+    };
+    if (!linkedLast) {
+      addLinkedRow();
+      if (linkedId) {
+        // The body and the shown-last fields follow in a third row, under the linked note's.
+        const row = this.detailEl.createDiv({ cls: "decision-maker-body" });
+        tail = row.createDiv({ cls: "decision-maker-facts" });
+        row.createDiv({ cls: "decision-maker-panel-spacer" });
+      }
+    }
 
     // Order at the foot of the facts: the note's text, then the "shown last" properties (a log, an audit trail).
-    const noteSlot = facts.createDiv();
+    const noteSlot = tail.createDiv();
     if (footerIds.size) {
-      const footerEl = facts.createDiv({ cls: "decision-maker-long decision-maker-footer-facts" });
+      const footerEl = tail.createDiv({ cls: "decision-maker-long decision-maker-footer-facts" });
       for (const id of footerIds) {
         const value = entry.getValue(id as BasesPropertyId);
         if (this.isEmpty(value)) continue;
@@ -652,7 +673,7 @@ class DecisionView extends BasesView {
       }
       if (!footerEl.childElementCount) footerEl.remove();
     }
-    if (linkedId && linkedLast) this.renderLinked(facts, entry, linkedId, linkedFirst);
+    if (linkedLast) addLinkedRow();
     if (this.config.get("showBody") === true) {
       void this.app.vault.cachedRead(entry.file).then((text) => {
         if (token !== this.detailToken) return; // another record is on screen by now
@@ -672,7 +693,6 @@ class DecisionView extends BasesView {
     }
 
     // Panel: the properties the reviewer fills in, then the done button.
-    const linkedNote = this.linkedFile(entry);
     let choiceCount = 0;
     let toggleCount = 0;
     let textCount = 0;
@@ -685,7 +705,7 @@ class DecisionView extends BasesView {
       });
     }
     for (const input of this.inputs) {
-      const field = panel.createDiv({ cls: "decision-maker-field" });
+      const field = ((input.linked && linkedPanel) || panel).createDiv({ cls: "decision-maker-field" });
       const file = input.linked ? linkedNote : entry.file;
       if (!file) {
         this.fieldLabel(field, input.label, "");
@@ -791,6 +811,12 @@ class DecisionView extends BasesView {
     if (linkId) keys.push(["O", `Open ${this.config.getDisplayName(linkId)}`]);
     keys.push(["Enter", "Open the note in a new tab"], ["?", "Show or hide this list"]);
 
+    const filledLinkedPanel = linkedPanel as HTMLElement | null;
+    if (filledLinkedPanel && !filledLinkedPanel.querySelector(".decision-maker-field")) {
+      // No control saves on the linked note: an empty spacer keeps the box's width in line with the row above.
+      filledLinkedPanel.empty();
+      filledLinkedPanel.className = "decision-maker-panel-spacer";
+    }
     const footer = panel.createDiv({ cls: "decision-maker-footer" });
     const done = footer.createEl("button", { cls: "mod-cta decision-maker-done" });
     done.setText(doneId ? `${this.doneLabel()} (R)` : "Next (R)");

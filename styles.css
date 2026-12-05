@@ -613,3 +613,41 @@
   color: var(--text-faint);
   font-size: var(--font-ui-smaller);
 }
+
+/* 0.3.2: the linked note's row. Its panel sits level with the top of its box and carries the same accent edge. */
+.decision-maker-body.is-linked-row,
+.decision-maker-body + .decision-maker-body {
+  margin-top: var(--size-4-6);
+}
+
+.decision-maker-body.is-linked-row .decision-maker-linked {
+  margin-top: 0;
+}
+
+.decision-maker-panel.is-linked {
+  border-left: 4px solid var(--interactive-accent);
+}
+
+.decision-maker-linked-panel-head {
+  margin-bottom: var(--size-4-3);
+  font-weight: var(--font-semibold);
+}
+
+.decision-maker-panel.is-linked .decision-maker-field.is-linked {
+  padding-left: 0;
+  border-left: none;
+}
+
+.decision-maker-panel.is-linked .decision-maker-field:last-child {
+  margin-bottom: 0;
+}
+
+.decision-maker-panel-spacer {
+  flex: 0 0 clamp(230px, 26cqw, 320px);
+}
+
+@container (max-width: 820px) {
+  .decision-maker-panel-spacer {
+    display: none;
+  }
+}
