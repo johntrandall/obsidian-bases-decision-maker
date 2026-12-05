@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+
+- A record that is already done and still on screen (a view that does not filter done records out) says so: a badge beside its title, a mark on its list row, and a done button that reads as done and undoes on a second press.
+
 ## 0.3.4
 
 - The linked note can have its own done button ("Done checkbox on the linked note", `linkedDoneProperty`): a button in the linked note's panel, Shift+R on the keyboard, and a badge beside the subtitle on every record whose linked note is already done.

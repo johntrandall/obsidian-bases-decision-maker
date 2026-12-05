@@ -679,3 +679,8 @@
   font-weight: var(--font-semibold);
   white-space: nowrap;
 }
+
+.decision-maker-title .decision-maker-done-badge {
+  vertical-align: middle;
+  font-size: var(--font-ui-small);
+}

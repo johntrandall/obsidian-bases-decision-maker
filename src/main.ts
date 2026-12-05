@@ -519,6 +519,7 @@ class DecisionView extends BasesView {
         if (subtitle) row.createDiv({ cls: "decision-maker-row-subtitle", text: subtitle });
         const metas = metaIds.map((id) => this.text(entry, id)).filter((text) => text.length > 0);
         const filled = this.filledChips(entry);
+        if (this.isDone(entry)) filled.unshift(`✓ ${this.doneLabel()}`);
         if (metas.length || filled.length) {
           const metaEl = row.createDiv({ cls: "decision-maker-row-meta" });
           for (const chip of filled) metaEl.createSpan({ cls: "decision-maker-chip is-filled", text: chip });
@@ -581,7 +582,8 @@ class DecisionView extends BasesView {
     // Header: title, subtitle, and the two ways out (the link, the note itself).
     const header = this.detailEl.createDiv({ cls: "decision-maker-header" });
     const heading = header.createDiv({ cls: "decision-maker-heading" });
-    heading.createDiv({ cls: "decision-maker-title", text: this.titleOf(entry) });
+    const titleEl = heading.createDiv({ cls: "decision-maker-title", text: this.titleOf(entry) });
+    if (this.isDone(entry)) titleEl.createSpan({ cls: "decision-maker-done-badge", text: `✓ ${this.doneLabel()}` });
     const subtitleValue = subtitleId ? entry.getValue(subtitleId) : null;
     if (subtitleValue && !this.isEmpty(subtitleValue)) {
       const subtitleEl = heading.createDiv({ cls: "decision-maker-subtitle" });
@@ -876,8 +878,9 @@ class DecisionView extends BasesView {
       filledLinkedPanel.className = "decision-maker-panel-spacer";
     }
     const footer = panel.createDiv({ cls: "decision-maker-footer" });
-    const done = footer.createEl("button", { cls: "mod-cta decision-maker-done" });
-    done.setText(doneId ? `${this.doneLabel()} (R)` : "Next (R)");
+    const alreadyDone = this.isDone(entry);
+    const done = footer.createEl("button", { cls: alreadyDone ? "decision-maker-done is-done" : "mod-cta decision-maker-done" });
+    done.setText(!doneId ? "Next (R)" : alreadyDone ? `✓ ${this.doneLabel()} (R undoes)` : `${this.doneLabel()} (R)`);
     done.addEventListener("click", () => void this.markDone());
     if (this.lastDone) {
       const undo = footer.createEl("button", { cls: "decision-maker-undo", text: "Undo (U)" });
@@ -945,6 +948,14 @@ class DecisionView extends BasesView {
     return this.writeChain;
   }
 
+  /** True when the record's own done checkbox already holds the done value. */
+  private isDone(entry: BasesEntry): boolean {
+    const doneId = this.config.getAsPropertyId("doneProperty");
+    if (!doneId || parsePropertyId(doneId).type !== "note") return false;
+    const target = this.config.get("doneWhen") !== "unticked";
+    return this.frontmatter(entry.file)[parsePropertyId(doneId).name] === target;
+  }
+
   private async markDone(): Promise<void> {
     const entry = this.entries[this.selectedIndex];
     if (!entry) return;
@@ -955,6 +966,13 @@ class DecisionView extends BasesView {
     this.rootEl.focus({ preventScroll: true });
 
     const doneId = this.config.getAsPropertyId("doneProperty");
+    if (doneId && this.isDone(entry)) {
+      // Already done and still on screen (the view does not filter done records out): the button undoes it.
+      const undoTarget = this.config.get("doneWhen") === "unticked";
+      await this.write(entry.file, doneId, undoTarget);
+      this.render();
+      return;
+    }
     const next = this.entries[this.selectedIndex + 1] ?? this.entries[this.selectedIndex - 1] ?? null;
     if (!doneId || parsePropertyId(doneId).type !== "note") {
       if (next) this.select(this.entries.indexOf(next));
