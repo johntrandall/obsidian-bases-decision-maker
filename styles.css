@@ -418,3 +418,20 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
+
+.decision-maker-items {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.decision-maker-items li {
+  margin-bottom: var(--size-2-3);
+}
+
+.decision-maker-long.decision-maker-footer-facts .decision-maker-fact {
+  max-width: 75ch;
+}
+
+.decision-maker-footer-facts .decision-maker-value {
+  font-size: var(--font-ui-small);
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- The note's text is headed "Body" (was "Note"); the view option "Heading over the note's text" changes it.
+- A first-line `# Heading` in the body is not shown: it repeats the record's title.
+- A list property with several entries (a log) shows one entry per line.
+
 ## 0.2.1
 
 - New view option "Shown last, under the note's text" (`footerProperties`): properties that belong at the very bottom of a record, such as a log.

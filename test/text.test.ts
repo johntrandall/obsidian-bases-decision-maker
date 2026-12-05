@@ -4,6 +4,7 @@ import {
   asList,
   compareText,
   dateBoxValue,
+  dropLeadingTitle,
   inputKind,
   parseChoiceList,
   plainText,
@@ -73,4 +74,11 @@ test("compareText: blanks last, numbers by size, natural text order", () => {
   assert.ok(compareText("$90,000", "$180,000") < 0);
   assert.ok(compareText("1 — Top", "2 — High") < 0);
   assert.ok(compareText("2026-12-01", "2026-11-30") > 0);
+});
+
+test("dropLeadingTitle removes only a first-line level-1 heading", () => {
+  assert.equal(dropLeadingTitle("# Title\n\nBody text\n"), "Body text\n");
+  assert.equal(dropLeadingTitle("\n# Title\nBody"), "Body");
+  assert.equal(dropLeadingTitle("## Section\nBody"), "## Section\nBody");
+  assert.equal(dropLeadingTitle("Body\n# Later heading\n"), "Body\n# Later heading\n");
 });

@@ -20,6 +20,7 @@ import {
   asList,
   compareText,
   dateBoxValue,
+  dropLeadingTitle,
   inputKind,
   parseChoiceList,
   plainText,
@@ -228,6 +229,18 @@ class DecisionView extends BasesView {
     } catch {
       el.setText(plainText(value.toString()));
     }
+  }
+
+  /** A fact's value. A list of several entries (a log) gets one line per entry; everything else renders as Bases does. */
+  private renderFact(el: HTMLElement, entry: BasesEntry, id: BasesPropertyId, value: Value): void {
+    const parsed = parsePropertyId(id);
+    const raw = parsed.type === "note" ? this.frontmatter(entry.file)[parsed.name] : null;
+    if (Array.isArray(raw) && raw.length > 1 && raw.every((item) => typeof item === "string" && !/\[\[/.test(item))) {
+      const list = el.createEl("ul", { cls: "decision-maker-items" });
+      for (const item of raw) list.createEl("li", { text: item as string });
+      return;
+    }
+    this.renderValue(el, value);
   }
 
   private titleOf(entry: BasesEntry): string {
@@ -448,7 +461,7 @@ class DecisionView extends BasesView {
       const isLong = (value as Value).toString().length > 48;
       const fact = (isLong ? longEl : shortEl).createDiv({ cls: "decision-maker-fact" });
       fact.createDiv({ cls: "decision-maker-label", text: label });
-      this.renderValue(fact.createDiv({ cls: "decision-maker-value" }), value as Value);
+      this.renderFact(fact.createDiv({ cls: "decision-maker-value" }), entry, id, value as Value);
     }
     if (!shortEl.childElementCount) shortEl.remove();
     if (!longEl.childElementCount) longEl.remove();
@@ -465,17 +478,21 @@ class DecisionView extends BasesView {
         if (this.isEmpty(value)) continue;
         const fact = footerEl.createDiv({ cls: "decision-maker-fact" });
         fact.createDiv({ cls: "decision-maker-label", text: this.config.getDisplayName(id as BasesPropertyId) });
-        this.renderValue(fact.createDiv({ cls: "decision-maker-value" }), value as Value);
+        this.renderFact(fact.createDiv({ cls: "decision-maker-value" }), entry, id as BasesPropertyId, value as Value);
       }
       if (!footerEl.childElementCount) footerEl.remove();
     }
     if (this.config.get("showBody") === true) {
       void this.app.vault.cachedRead(entry.file).then((text) => {
         if (token !== this.detailToken) return; // another record is on screen by now
-        const markdown = stripFrontmatter(text).trim();
+        const markdown = dropLeadingTitle(stripFrontmatter(text)).trim();
         if (!markdown) return;
         const noteEl = noteSlot.createDiv({ cls: "decision-maker-note" });
-        noteEl.createDiv({ cls: "decision-maker-label", text: "Note" });
+        const bodyLabel = this.config.get("bodyLabel");
+        noteEl.createDiv({
+          cls: "decision-maker-label",
+          text: typeof bodyLabel === "string" && bodyLabel.trim() ? bodyLabel.trim() : "Body",
+        });
         const rendered = noteEl.createDiv({ cls: "decision-maker-note-text markdown-rendered" });
         void MarkdownRenderer.render(this.app, markdown, rendered, entry.file.path, child).then(() => {
           if (token === this.detailToken && scrollTop) this.detailEl.scrollTop = scrollTop;
@@ -796,6 +813,7 @@ class DecisionView extends BasesView {
           { type: "property", key: "linkProperty", displayName: "Link to open with O", placeholder: "None" },
           { type: "multitext", key: "listProperties", displayName: "Also shown in the list" },
           { type: "toggle", key: "showBody", displayName: "Show the note's text", default: false },
+          { type: "text", key: "bodyLabel", displayName: "Heading over the note's text", placeholder: "Body" },
           { type: "multitext", key: "footerProperties", displayName: "Shown last, under the note's text" },
         ],
       },

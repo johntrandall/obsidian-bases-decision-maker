@@ -86,3 +86,9 @@ export function compareText(a: string, b: string): number {
   if (numeric.test(a) && numeric.test(b)) return Number(a) - Number(b);
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 }
+
+/** Drop a first-line "# Heading" from a note's body: it repeats the title the record already shows. */
+export function dropLeadingTitle(markdown: string): string {
+  const match = /^\s*# [^\n]*(\n|$)/.exec(markdown);
+  return match ? markdown.slice(match[0].length).replace(/^\s*\n/, "") : markdown;
+}
