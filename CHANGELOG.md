@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+
+- Field labels are in sentence case, not capitals, and fields have more room between them.
+
 ## 0.2.5
 
 - Fields the view does not list now show up on their own, after the listed ones, when they hold a value; file properties are left out. "Never show" (`hiddenProperties`) excludes a field, and "Also show fields this view does not list" (`showUnlisted`) switches the behaviour off.

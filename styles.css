@@ -464,3 +464,50 @@
 .decision-maker-note-text p {
   margin-block: var(--size-4-2);
 }
+
+/* 0.2.6: labels in sentence case, and more room between fields. */
+.decision-maker-label,
+.decision-maker-field-label,
+.decision-maker-group {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--font-ui-small);
+}
+
+.decision-maker-label {
+  margin-bottom: var(--size-2-2);
+}
+
+.decision-maker-grid {
+  gap: var(--size-4-5) var(--size-4-6);
+  margin-bottom: var(--size-4-6);
+}
+
+.decision-maker-long .decision-maker-fact {
+  margin-bottom: var(--size-4-5);
+}
+
+.decision-maker-header {
+  margin-bottom: var(--size-4-6);
+}
+
+.decision-maker-field {
+  margin-bottom: var(--size-4-5);
+}
+
+.decision-maker-blank {
+  margin-top: var(--size-4-4);
+}
+
+.decision-maker-note,
+.decision-maker-footer-facts {
+  margin-top: var(--size-4-6);
+}
+
+.decision-maker-row {
+  padding: var(--size-4-3) var(--size-4-3);
+}
+
+.decision-maker-items li {
+  margin-bottom: var(--size-4-2);
+}
