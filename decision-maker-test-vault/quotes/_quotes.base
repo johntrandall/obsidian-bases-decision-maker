@@ -1,0 +1,106 @@
+filters:
+  and:
+    - type == "quote"
+formulas:
+  vendor_does: vendor.asFile().properties.what_they_do
+  vendor_fit: vendor.asFile().properties.fit
+  vendor_fit_why: vendor.asFile().properties.fit_why
+  vendor_rating_from_card: vendor.asFile().properties.vendor_rating
+properties:
+  file.name:
+    displayName: Quote ↗
+  note.title:
+    displayName: Scope
+  note.vendor:
+    displayName: Vendor
+  formula.vendor_does:
+    displayName: What the vendor does
+  formula.vendor_fit:
+    displayName: Fit
+  formula.vendor_fit_why:
+    displayName: Fit, why
+  note.needs_review:
+    displayName: Needs review
+  note.my_rating:
+    displayName: ★ Quote rating
+  note.my_vendor_rating:
+    displayName: ★ My rating for this vendor
+  formula.vendor_rating_from_card:
+    displayName: Vendor rating (from the vendor's note)
+  note.my_note:
+    displayName: ★ Note
+  note.shortlist:
+    displayName: ★ Shortlist
+  note.sort_rating:
+    displayName: Sort rating
+  note.source:
+    displayName: Came via
+  note.contact:
+    displayName: Contact
+  note.price:
+    displayName: Price
+  note.contract:
+    displayName: Contract
+  note.lead_time:
+    displayName: Lead time
+  note.meets_spec:
+    displayName: Meets the spec?
+  note.received:
+    displayName: Received
+  note.link:
+    displayName: Quote document
+views:
+  - type: decision-maker
+    name: REVIEW
+    filters:
+      and:
+        - needs_review == true
+    order:
+      - file.name
+      - title
+      - vendor
+      - link
+      - price
+      - contract
+      - lead_time
+      - meets_spec
+      - source
+      - contact
+      - formula.vendor_fit
+      - formula.vendor_rating_from_card
+      - sort_rating
+      - received
+      - formula.vendor_does
+      - formula.vendor_fit_why
+      - my_rating
+      - my_vendor_rating
+      - shortlist
+      - my_note
+      - needs_review
+    sort:
+      - property: source
+        direction: ASC
+      - property: sort_rating
+        direction: ASC
+    titleProperty: note.title
+    subtitleProperty: note.vendor
+    linkProperty: note.link
+    listProperties:
+      - price
+      - contract
+      - source
+    inputProperties:
+      - my_rating
+      - my_vendor_rating
+      - shortlist
+      - my_note
+    choiceLists:
+      - "my_rating: 1 — Top | 2 — High | 3 — Above normal | 4 — Normal | 5 — Low | 6 — Rejected"
+      - "my_vendor_rating: 1 — Top | 2 — High | 3 — Above normal | 4 — Normal | 5 — Low | 6 — Rejected"
+    referenceValues:
+      - "my_vendor_rating: formula.vendor_rating_from_card"
+    doneProperty: note.needs_review
+    doneWhen: unticked
+    doneLabel: Reviewed
+  - type: table
+    name: ALL

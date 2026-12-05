@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.2.0
+
+First public release. A "Decision maker" layout for Bases: a list of the view's records beside one record's full detail, and a panel of the properties you fill in.
+
+- Controls chosen from each property: choice buttons (lists from the view's Choices option or the Custom Selectors plugin), multi-select buttons for List properties, checkbox, number, date, date and time, and a text box.
+- A done button that sets a checkbox so the record leaves a filtered queue, with undo.
+- Keys: J / K, digits for choices, X, N, R, U, O, Enter, and Mod+Enter to save and finish from a text box.
+- The list follows the view's Sort and Group by; a picker in its header re-sorts by one property for the sitting.
+- "Also mark the value of": outline, on the buttons, a value that already stands elsewhere (for example a formula reading a linked note).
+- Optional: the note's own Markdown under the facts.
+
+Checked on desktop and in mobile emulation at tablet size.

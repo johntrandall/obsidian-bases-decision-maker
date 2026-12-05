@@ -1,0 +1,27 @@
+{
+  "name": "obsidian-bases-decision-maker",
+  "version": "0.2.0",
+  "description": "A Decision maker layout for Obsidian Bases: decide on a queue of records one at a time.",
+  "main": "main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "typecheck": "tsc -noEmit -skipLibCheck",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "bases"
+  ],
+  "author": "John Randall",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "esbuild": "0.28.0",
+    "obsidian": "^1.13.1",
+    "tslib": "^2.6.2",
+    "typescript": "^5.4.3"
+  }
+}

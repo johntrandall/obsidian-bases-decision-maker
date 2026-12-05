@@ -1,0 +1,22 @@
+# Who may write what in this system (watchbill). Seat or agent name -> path globs.
+lead-designer:
+  - "src/**"
+  - "test/**"
+  - "tools/**"
+  - "styles.css"
+  - "manifest.json"
+  - "package.json"
+  - "package-lock.json"
+  - "esbuild.config.mjs"
+  - "tsconfig.json"
+  - "README.md"
+  - "CHANGELOG.md"
+  - "docs/**"
+  - "dev-docs/**"
+  - "decision-maker-test-vault/**"
+  - ".github/**"
+  - ".gitignore"
+shared:
+  - "dev-docs/intake/**"
+  - "dev-docs/design-board/**"
+  - "dev-docs/decisions/**"

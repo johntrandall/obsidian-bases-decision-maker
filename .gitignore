@@ -1,0 +1,10 @@
+.obsidian/workspace*.json
+.DS_Store
+node_modules/
+main.js
+decision-maker-test-vault/.obsidian/
+
+# watchbill: what seats write while they work (run-state per seat, the landing marker), never committed
+dev-docs/runs/*/run-state.json
+dev-docs/runs/landing.json
+dev-docs/agent-registry.md

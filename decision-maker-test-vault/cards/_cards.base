@@ -1,0 +1,34 @@
+filters:
+  and:
+    - type == "card"
+views:
+  - type: decision-maker
+    name: DECIDE
+    filters:
+      and:
+        - decided != true
+    order:
+      - file.name
+      - title
+      - area
+      - summary
+      - verdict
+      - labels
+      - revisit_on
+      - effort_hours
+      - comment
+      - decided
+    titleProperty: note.title
+    subtitleProperty: note.area
+    showBody: true
+    inputProperties:
+      - verdict
+      - labels
+      - revisit_on
+      - effort_hours
+      - comment
+    choiceLists:
+      - "verdict: yes | no | later | talk"
+      - "labels: quick | risky | needs data"
+    doneProperty: note.decided
+    doneLabel: Decided

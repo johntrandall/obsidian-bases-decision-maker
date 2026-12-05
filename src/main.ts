@@ -1,0 +1,818 @@
+import {
+  BasesAllOptions,
+  BasesEntry,
+  BasesPropertyId,
+  BasesView,
+  Component,
+  MarkdownRenderer,
+  NullValue,
+  Plugin,
+  QueryController,
+  Scope,
+  TFile,
+  Value,
+  parsePropertyId,
+  setIcon,
+} from "obsidian";
+
+import {
+  InputKind,
+  asList,
+  compareText,
+  dateBoxValue,
+  inputKind,
+  parseChoiceList,
+  plainText,
+  stripFrontmatter,
+  toggleInList,
+} from "./text";
+
+const VIEW_TYPE = "decision-maker";
+
+interface InputSpec {
+  id: BasesPropertyId;
+  key: string;
+  label: string;
+  kind: InputKind;
+  choices: string[];
+}
+
+interface ListGroup {
+  label: string | null;
+  entries: BasesEntry[];
+}
+
+class DecisionView extends BasesView {
+  type = VIEW_TYPE;
+
+  private rootEl: HTMLElement;
+  private listEl: HTMLElement;
+  private detailEl: HTMLElement;
+
+  private entries: BasesEntry[] = [];
+  private groups: ListGroup[] = [];
+  private selectedPath: string | null = null;
+  private selectedIndex = 0;
+  private renderPending = false;
+  /** A record to select as soon as it is back in the results (after an undo). */
+  private wantedPath: string | null = null;
+  private writeChain: Promise<void> = Promise.resolve();
+  private lastDone: { path: string; id: BasesPropertyId; previous: unknown } | null = null;
+  private inputs: InputSpec[] = [];
+  private keyScope: Scope;
+  private scopePushed = false;
+  private sessionDone = 0;
+  /** The list's own sort, chosen in its header; null keeps the view's order (the Sort menu's). Not saved. */
+  private listSort: { id: BasesPropertyId; descending: boolean } | null = null;
+  private keysOpen = false;
+  /** Owns whatever the detail pane rendered (the note's Markdown); replaced on every draw. */
+  private detailChild: Component | null = null;
+  private detailToken = 0;
+  /** One per text, number, or date box on screen: saves the box if it changed. Run on blur and before moving on. */
+  private commits: (() => void)[] = [];
+
+  constructor(controller: QueryController, containerEl: HTMLElement) {
+    super(controller);
+    this.rootEl = containerEl.createDiv({ cls: "decision-maker" });
+    this.rootEl.tabIndex = 0;
+    this.listEl = this.rootEl.createDiv({ cls: "decision-maker-list" });
+    this.detailEl = this.rootEl.createDiv({ cls: "decision-maker-detail" });
+    this.rootEl.addEventListener("keydown", (event) => this.onKeydown(event));
+    // Mod+Enter belongs to an Obsidian hotkey, which takes the key before this view sees it. While the focus is
+    // inside the view, a key scope of our own (Obsidian's documented way) gives it to "save and done" in a box.
+    this.keyScope = new Scope(this.app.scope);
+    this.keyScope.register(["Mod"], "Enter", () => {
+      if (!this.isTyping()) return true;
+      void this.markDone();
+      return false;
+    });
+    this.rootEl.addEventListener("focusin", () => {
+      if (!this.scopePushed) {
+        this.app.keymap.pushScope(this.keyScope);
+        this.scopePushed = true;
+      }
+    });
+    this.rootEl.addEventListener("focusout", () => {
+      // A text field was being edited when new data arrived: draw it now.
+      window.setTimeout(() => {
+        if (this.scopePushed && !this.rootEl.contains(this.rootEl.ownerDocument.activeElement)) {
+          this.app.keymap.popScope(this.keyScope);
+          this.scopePushed = false;
+        }
+        if (this.renderPending && !this.isTyping()) this.render();
+      }, 0);
+    });
+  }
+
+  onunload(): void {
+    if (this.scopePushed) this.app.keymap.popScope(this.keyScope);
+    this.scopePushed = false;
+    this.rootEl.remove();
+  }
+
+  onDataUpdated(): void {
+    if (this.isTyping()) {
+      this.renderPending = true;
+      return;
+    }
+    this.render();
+  }
+
+  // ---------------------------------------------------------------- config
+
+  private listOption(key: string): string[] {
+    const value = this.config.get(key);
+    if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter((v) => v.length > 0);
+    if (typeof value === "string" && value.trim()) return [value.trim()];
+    return [];
+  }
+
+  private toPropertyId(name: string): BasesPropertyId {
+    if (/^(note|file|formula)\./.test(name)) return name as BasesPropertyId;
+    return `note.${name}` as BasesPropertyId;
+  }
+
+  private propertyListOption(key: string): BasesPropertyId[] {
+    return this.listOption(key).map((name) => this.toPropertyId(name));
+  }
+
+  private frontmatter(file: TFile): Record<string, unknown> {
+    return (this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}) as Record<string, unknown>;
+  }
+
+  /** Choice lists: the view's own "Choices" option first, then the Custom Selectors plugin's lists. */
+  private choiceMap(): Map<string, string[]> {
+    const map = new Map<string, string[]>();
+    // Undocumented: the Custom Selectors plugin's settings (settings.selectors: {name, options}[]),
+    // read 2026-12-05 from custom-selectors' main.js. If the plugin or the shape is absent, nothing is read.
+    const selectors = (this.app as unknown as { plugins?: { plugins?: Record<string, any> } }).plugins?.plugins?.[
+      "custom-selectors"
+    ]?.settings?.selectors;
+    if (Array.isArray(selectors)) {
+      for (const selector of selectors) {
+        if (!selector || typeof selector.name !== "string" || !Array.isArray(selector.options)) continue;
+        const name = selector.name.replace(/^selector\./, "");
+        const options = selector.options.map((o: unknown) => String(o)).filter((o: string) => o.length > 0);
+        if (name && options.length) map.set(name, options);
+      }
+    }
+    for (const line of this.listOption("choiceLists")) {
+      const parsed = parseChoiceList(line);
+      if (parsed) map.set(parsed[0], parsed[1]);
+    }
+    return map;
+  }
+
+  /** Obsidian's own type for a property ("text", "number", "checkbox", "date", "datetime", "multitext"), or null. */
+  private propertyWidget(key: string): string | null {
+    // Undocumented: app.metadataTypeManager.getPropertyInfo(name) -> { name, widget }, read 2026-12-05 on
+    // Obsidian 1.16.0. If it is absent or throws, the control is chosen from the records' values instead.
+    try {
+      const manager = (this.app as unknown as { metadataTypeManager?: { getPropertyInfo?: (name: string) => any } })
+        .metadataTypeManager;
+      const widget = manager?.getPropertyInfo?.(key)?.widget;
+      return typeof widget === "string" ? widget : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * "Also mark the value of": for a choice property, another property (usually a formula reading a linked note)
+   * whose value is outlined on the buttons, so the reviewer sees what already stands without a copy being written.
+   */
+  private referenceMap(): Map<string, BasesPropertyId> {
+    const map = new Map<string, BasesPropertyId>();
+    for (const line of this.listOption("referenceValues")) {
+      const at = line.indexOf(":");
+      if (at < 1) continue;
+      const key = line.slice(0, at).trim().replace(/^note\./, "");
+      const source = line.slice(at + 1).trim();
+      if (key && source) map.set(key, this.toPropertyId(source));
+    }
+    return map;
+  }
+
+  private buildInputs(): InputSpec[] {
+    const choices = this.choiceMap();
+    const specs: InputSpec[] = [];
+    for (const id of this.propertyListOption("inputProperties")) {
+      const parsed = parsePropertyId(id);
+      if (parsed.type !== "note") continue; // only a note's own properties can be written
+      const key = parsed.name;
+      const list = choices.get(key) ?? [];
+      const anyBoolean = this.entries.some((entry) => typeof this.frontmatter(entry.file)[key] === "boolean");
+      const kind = inputKind(this.propertyWidget(key), list.length > 0, anyBoolean);
+      specs.push({ id, key, label: this.config.getDisplayName(id), kind, choices: list });
+    }
+    return specs;
+  }
+
+  // ---------------------------------------------------------------- values
+
+  private isEmpty(value: Value | null): boolean {
+    if (value == null || value instanceof NullValue) return true;
+    return value.toString().trim() === "";
+  }
+
+  private text(entry: BasesEntry, id: BasesPropertyId | null): string {
+    if (!id) return "";
+    const value = entry.getValue(id);
+    if (this.isEmpty(value)) return "";
+    return plainText((value as Value).toString());
+  }
+
+  private renderValue(el: HTMLElement, value: Value): void {
+    try {
+      value.renderTo(el, this.app.renderContext);
+    } catch {
+      el.setText(plainText(value.toString()));
+    }
+  }
+
+  private titleOf(entry: BasesEntry): string {
+    return this.text(entry, this.config.getAsPropertyId("titleProperty")) || entry.file.basename;
+  }
+
+  // ---------------------------------------------------------------- render
+
+  private isTyping(): boolean {
+    const active = this.rootEl.ownerDocument.activeElement;
+    if (!active || !this.rootEl.contains(active)) return false;
+    return active.tagName === "TEXTAREA" || (active.tagName === "INPUT" && (active as HTMLInputElement).type !== "checkbox");
+  }
+
+  private render(): void {
+    this.renderPending = false;
+    const hadFocus = this.rootEl.contains(this.rootEl.ownerDocument.activeElement);
+    const listScroll = this.listEl.querySelector(".decision-maker-rows")?.scrollTop ?? 0;
+    const detailScroll = this.detailEl.scrollTop;
+    const pathBefore = this.selectedPath;
+
+    const grouped = this.data.groupedData;
+    this.groups = grouped.map((group) => ({
+      label: group.hasKey() && group.key ? plainText(group.key.toString()) : null,
+      entries: group.entries,
+    }));
+    const sort = this.listSort;
+    if (sort) {
+      // Sorted inside each group, so the view's grouping still leads.
+      const sign = sort.descending ? -1 : 1;
+      for (const group of this.groups) {
+        const keyed = group.entries.map((entry) => ({ entry, key: this.text(entry, sort.id) }));
+        keyed.sort((a, b) => {
+          if (a.key === "" || b.key === "") return compareText(a.key, b.key); // blanks last either way
+          return sign * compareText(a.key, b.key);
+        });
+        group.entries = keyed.map((item) => item.entry);
+      }
+    }
+    this.entries = this.groups.flatMap((group) => group.entries);
+    this.inputs = this.buildInputs();
+
+    if (this.wantedPath) {
+      if (this.entries.some((entry) => entry.file.path === this.wantedPath)) {
+        this.selectedPath = this.wantedPath;
+        this.wantedPath = null;
+      }
+    }
+    let index = this.selectedPath ? this.entries.findIndex((entry) => entry.file.path === this.selectedPath) : -1;
+    if (index < 0) index = Math.min(this.selectedIndex, Math.max(this.entries.length - 1, 0));
+    this.selectedIndex = index;
+    this.selectedPath = this.entries[index]?.file.path ?? null;
+
+    this.renderList();
+    const rows = this.listEl.querySelector(".decision-maker-rows");
+    if (rows) rows.scrollTop = listScroll;
+    this.renderDetail(this.selectedPath === pathBefore ? detailScroll : 0);
+    this.revealSelectedRow();
+    if (hadFocus) this.rootEl.focus({ preventScroll: true });
+  }
+
+  private renderList(): void {
+    this.listEl.empty();
+    const subtitleId = this.config.getAsPropertyId("subtitleProperty");
+    const metaIds = this.propertyListOption("listProperties");
+
+    const header = this.listEl.createDiv({ cls: "decision-maker-list-header" });
+    header.createDiv({ cls: "decision-maker-count", text: this.countText() });
+    const sortEl = header.createDiv({ cls: "decision-maker-sort" });
+    const picker = sortEl.createEl("select", { cls: "dropdown decision-maker-sort-by" });
+    picker.createEl("option", { value: "", text: "Sort: the view's order" });
+    const sortable = new Set<BasesPropertyId>([...this.config.getOrder(), ...metaIds]);
+    for (const id of sortable) {
+      picker.createEl("option", { value: id, text: `Sort: ${this.config.getDisplayName(id)}` });
+    }
+    picker.value = this.listSort?.id ?? "";
+    picker.addEventListener("change", () => {
+      this.listSort = picker.value ? { id: picker.value as BasesPropertyId, descending: false } : null;
+      this.render();
+      this.rootEl.focus({ preventScroll: true });
+    });
+    if (this.listSort) {
+      const flip = sortEl.createEl("button", { cls: "clickable-icon decision-maker-sort-flip" });
+      flip.setAttribute("aria-label", this.listSort.descending ? "Largest first" : "Smallest first");
+      setIcon(flip, this.listSort.descending ? "arrow-down-wide-narrow" : "arrow-up-narrow-wide");
+      flip.addEventListener("click", () => {
+        if (this.listSort) this.listSort.descending = !this.listSort.descending;
+        this.render();
+      });
+    }
+
+    const rows = this.listEl.createDiv({ cls: "decision-maker-rows" });
+    const showGroupLabels = this.groups.length > 1 || this.groups.some((group) => group.label !== null);
+    let index = 0;
+    for (const group of this.groups) {
+      if (showGroupLabels) {
+        rows.createDiv({ cls: "decision-maker-group", text: `${group.label ?? "None"} · ${group.entries.length}` });
+      }
+      for (const entry of group.entries) {
+        const rowIndex = index++;
+        const row = rows.createDiv({ cls: "decision-maker-row" });
+        row.dataset.index = String(rowIndex);
+        if (rowIndex === this.selectedIndex) row.addClass("is-selected");
+        row.createDiv({ cls: "decision-maker-row-title", text: this.titleOf(entry) });
+        const subtitle = this.text(entry, subtitleId);
+        if (subtitle) row.createDiv({ cls: "decision-maker-row-subtitle", text: subtitle });
+        const metas = metaIds.map((id) => this.text(entry, id)).filter((text) => text.length > 0);
+        const filled = this.filledChips(entry);
+        if (metas.length || filled.length) {
+          const metaEl = row.createDiv({ cls: "decision-maker-row-meta" });
+          for (const chip of filled) metaEl.createSpan({ cls: "decision-maker-chip is-filled", text: chip });
+          for (const meta of metas) metaEl.createSpan({ cls: "decision-maker-chip", text: meta });
+        }
+        row.addEventListener("click", () => this.select(rowIndex));
+      }
+    }
+  }
+
+  private countText(): string {
+    if (!this.entries.length) return this.sessionDone ? `0 left · ${this.sessionDone} done this session` : "0 records";
+    const position = `${this.selectedIndex + 1} of ${this.entries.length}`;
+    return this.sessionDone ? `${position} · ${this.sessionDone} done this session` : position;
+  }
+
+  /** What the reviewer has already filled in on a record, for its list row. */
+  private filledChips(entry: BasesEntry): string[] {
+    const frontmatter = this.frontmatter(entry.file);
+    const chips: string[] = [];
+    for (const input of this.inputs) {
+      const value = frontmatter[input.key];
+      if (value == null || value === "" || value === false) continue;
+      if (input.kind === "toggle") chips.push(`✓ ${input.label.replace(/^[^\p{L}\p{N}]+/u, "")}`);
+      else if (input.kind === "text") chips.push("✎");
+      else chips.push(...asList(value));
+    }
+    return chips;
+  }
+
+  private revealSelectedRow(): void {
+    const row = this.listEl.querySelector(".decision-maker-row.is-selected");
+    if (row instanceof HTMLElement) row.scrollIntoView({ block: "nearest" });
+  }
+
+  private renderDetail(scrollTop = 0): void {
+    this.detailEl.empty();
+    if (this.detailChild) this.removeChild(this.detailChild);
+    const child = (this.detailChild = this.addChild(new Component()));
+    const token = ++this.detailToken;
+    this.commits = [];
+    const entry = this.entries[this.selectedIndex];
+    if (!entry) {
+      const empty = this.detailEl.createDiv({ cls: "decision-maker-empty" });
+      empty.createDiv({ cls: "decision-maker-empty-title", text: "Nothing left in this queue" });
+      if (this.sessionDone) empty.createDiv({ text: `${this.sessionDone} done this session` });
+      if (this.lastDone) {
+        const undo = empty.createEl("button", { text: "Undo the last one (U)" });
+        undo.addEventListener("click", () => void this.undo());
+      }
+      return;
+    }
+
+    const titleId = this.config.getAsPropertyId("titleProperty");
+    const subtitleId = this.config.getAsPropertyId("subtitleProperty");
+    const linkId = this.config.getAsPropertyId("linkProperty");
+    const doneId = this.config.getAsPropertyId("doneProperty");
+    const inputIds = new Set<string>(this.inputs.map((input) => input.id));
+
+    // Header: title, subtitle, and the two ways out (the link, the note itself).
+    const header = this.detailEl.createDiv({ cls: "decision-maker-header" });
+    const heading = header.createDiv({ cls: "decision-maker-heading" });
+    heading.createDiv({ cls: "decision-maker-title", text: this.titleOf(entry) });
+    const subtitleValue = subtitleId ? entry.getValue(subtitleId) : null;
+    if (subtitleValue && !this.isEmpty(subtitleValue)) {
+      const subtitleEl = heading.createDiv({ cls: "decision-maker-subtitle" });
+      const wikilink = /^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/.exec(subtitleValue.toString().trim());
+      if (wikilink) {
+        // A link to another note (a quote's vendor, say): show its name, open it in a new tab.
+        const anchor = subtitleEl.createEl("a", { cls: "internal-link", text: plainText(subtitleValue.toString()) });
+        anchor.addEventListener("click", (event) => {
+          event.preventDefault();
+          void this.app.workspace.openLinkText(wikilink[1], entry.file.path, "tab");
+        });
+      } else {
+        this.renderValue(subtitleEl, subtitleValue);
+      }
+    }
+    const actions = header.createDiv({ cls: "decision-maker-actions" });
+    const link = this.text(entry, linkId);
+    if (link) {
+      const open = actions.createEl("button", { cls: "decision-maker-action" });
+      setIcon(open.createSpan(), "external-link");
+      open.createSpan({ text: `${this.config.getDisplayName(linkId as BasesPropertyId)} (O)` });
+      open.addEventListener("click", () => this.openLink());
+    }
+    const note = actions.createEl("button", { cls: "decision-maker-action" });
+    setIcon(note.createSpan(), "file-text");
+    note.createSpan({ text: "Open note (Enter)" });
+    note.addEventListener("click", () => this.openNote());
+
+    const body = this.detailEl.createDiv({ cls: "decision-maker-body" });
+    const facts = body.createDiv({ cls: "decision-maker-facts" });
+    const panel = body.createDiv({ cls: "decision-maker-panel" });
+
+    // Facts: short values in a grid to scan, long text below at full width, empty ones named in one line.
+    const shortEl = facts.createDiv({ cls: "decision-maker-grid" });
+    const longEl = facts.createDiv({ cls: "decision-maker-long" });
+    const emptyNames: string[] = [];
+    for (const id of this.config.getOrder()) {
+      if (id === titleId || id === subtitleId || id === linkId || id === doneId || inputIds.has(id)) continue;
+      if (id === "file.name") continue;
+      const value = entry.getValue(id);
+      const label = this.config.getDisplayName(id);
+      if (this.isEmpty(value)) {
+        emptyNames.push(label);
+        continue;
+      }
+      const isLong = (value as Value).toString().length > 48;
+      const fact = (isLong ? longEl : shortEl).createDiv({ cls: "decision-maker-fact" });
+      fact.createDiv({ cls: "decision-maker-label", text: label });
+      this.renderValue(fact.createDiv({ cls: "decision-maker-value" }), value as Value);
+    }
+    if (!shortEl.childElementCount) shortEl.remove();
+    if (!longEl.childElementCount) longEl.remove();
+    if (emptyNames.length) {
+      facts.createDiv({ cls: "decision-maker-blank", text: `Blank: ${emptyNames.join(" · ")}` });
+    }
+
+    if (this.config.get("showBody") === true) {
+      void this.app.vault.cachedRead(entry.file).then((text) => {
+        if (token !== this.detailToken) return; // another record is on screen by now
+        const markdown = stripFrontmatter(text).trim();
+        if (!markdown) return;
+        const noteEl = facts.createDiv({ cls: "decision-maker-note" });
+        noteEl.createDiv({ cls: "decision-maker-label", text: "Note" });
+        const rendered = noteEl.createDiv({ cls: "decision-maker-note-text markdown-rendered" });
+        void MarkdownRenderer.render(this.app, markdown, rendered, entry.file.path, child).then(() => {
+          if (token === this.detailToken && scrollTop) this.detailEl.scrollTop = scrollTop;
+        });
+      });
+    }
+
+    // Panel: the properties the reviewer fills in, then the done button.
+    const frontmatter = this.frontmatter(entry.file);
+    let choiceCount = 0;
+    let toggleCount = 0;
+    let textCount = 0;
+    const keys: [string, string][] = [["J / K, ↓ / ↑", "Next / previous record"]];
+    const references = this.referenceMap();
+    if (!this.inputs.length && !doneId) {
+      panel.createDiv({
+        cls: "decision-maker-hint",
+        text: "Nothing to fill in yet. In this view's settings, list the properties you decide on under “Properties you fill in”, and pick a done checkbox.",
+      });
+    }
+    for (const input of this.inputs) {
+      const field = panel.createDiv({ cls: "decision-maker-field" });
+      const current = frontmatter[input.key];
+      if (input.kind === "choice" || input.kind === "multi") {
+        const last = Math.min(input.choices.length, 9);
+        const hint = choiceCount === 0 ? `1–${last}` : choiceCount === 1 ? `⇧ 1–${last}` : "";
+        choiceCount++;
+        if (hint) keys.push([hint, input.kind === "multi" ? `${input.label} (several)` : `${input.label} (again clears)`]);
+        this.fieldLabel(field, input.label, hint);
+        const buttons = field.createDiv({ cls: "decision-maker-choices" });
+        const held = asList(current);
+        const referenceId = references.get(input.key);
+        const referenceValue = referenceId ? entry.getValue(referenceId) : null;
+        const reference = referenceValue && !this.isEmpty(referenceValue) ? plainText(referenceValue.toString()).trim() : "";
+        for (const choice of input.choices) {
+          const button = buttons.createEl("button", { cls: "decision-maker-choice", text: choice });
+          if (held.includes(choice)) button.addClass("is-active");
+          if (choice === reference) button.addClass("is-reference");
+          button.addEventListener("click", () => void this.choose(entry.file, input, choice));
+        }
+        for (const other of held.filter((item) => !input.choices.includes(item))) {
+          // A value the list does not offer: shown, and a click removes it.
+          const button = buttons.createEl("button", { cls: "decision-maker-choice is-active is-unlisted", text: other });
+          button.addEventListener("click", () => void this.choose(entry.file, input, other));
+        }
+        if (referenceId) {
+          field.createDiv({
+            cls: "decision-maker-reference",
+            text: reference
+              ? `Outlined: ${this.config.getDisplayName(referenceId)}`
+              : `${this.config.getDisplayName(referenceId)}: none yet`,
+          });
+        }
+      } else if (input.kind === "toggle") {
+        const hint = toggleCount === 0 ? "X" : "";
+        if (hint) keys.push([hint, input.label]);
+        toggleCount++;
+        const label = field.createEl("label", { cls: "decision-maker-toggle" });
+        const box = label.createEl("input", { type: "checkbox" });
+        box.checked = current === true;
+        label.createSpan({ text: input.label });
+        if (hint) label.createSpan({ cls: "decision-maker-key", text: hint });
+        box.addEventListener("change", () => {
+          void this.write(entry.file, input.id, box.checked);
+          this.rootEl.focus({ preventScroll: true });
+        });
+      } else {
+        const hint = textCount === 0 ? "N" : "";
+        if (hint) keys.push([hint, `Type in ${input.label}`]);
+        textCount++;
+        this.fieldLabel(field, input.label, hint);
+        if (input.kind === "text") {
+          const area = field.createEl("textarea", { cls: "decision-maker-text" });
+          let saved = (current == null ? "" : asList(current).join("\n")).trim();
+          area.value = saved;
+          area.rows = Math.max(3, Math.min(10, saved.split("\n").length + 1));
+          // Saved when the box loses focus (Esc, a click elsewhere) and before the done button acts.
+          const commit = () => {
+            const after = area.value.trim();
+            if (after === saved) return;
+            saved = after;
+            void this.write(entry.file, input.id, after === "" ? null : after);
+          };
+          this.commits.push(commit);
+          area.addEventListener("blur", commit);
+        } else {
+          const box = field.createEl("input", { cls: "decision-maker-box" });
+          box.type = input.kind === "number" ? "number" : input.kind === "date" ? "date" : "datetime-local";
+          if (input.kind === "number") box.step = "any";
+          let saved = input.kind === "number" ? (current == null ? "" : String(current)) : dateBoxValue(current, input.kind === "datetime");
+          box.value = saved;
+          const commit = () => {
+            const after = box.value.trim();
+            if (after === saved) return;
+            let value: unknown = null;
+            if (after !== "") {
+              if (input.kind === "number") value = Number(after);
+              else if (input.kind === "datetime") value = after.length === 16 ? `${after}:00` : after;
+              else value = after;
+            }
+            if (typeof value === "number" && Number.isNaN(value)) return;
+            saved = after;
+            void this.write(entry.file, input.id, value);
+          };
+          this.commits.push(commit);
+          box.addEventListener("blur", commit);
+        }
+      }
+    }
+    if (textCount) {
+      keys.push(["Esc", "Leave a box (it saves)"]);
+      keys.push(["⌘ Enter", `In a box: save and ${doneId ? this.doneLabel().toLowerCase() : "next"}`]);
+    }
+    keys.push(["R", doneId ? this.doneLabel() : "Next"], ["U", "Undo the last done"]);
+    if (linkId) keys.push(["O", `Open ${this.config.getDisplayName(linkId)}`]);
+    keys.push(["Enter", "Open the note in a new tab"], ["?", "Show or hide this list"]);
+
+    const footer = panel.createDiv({ cls: "decision-maker-footer" });
+    const done = footer.createEl("button", { cls: "mod-cta decision-maker-done" });
+    done.setText(doneId ? `${this.doneLabel()} (R)` : "Next (R)");
+    done.addEventListener("click", () => void this.markDone());
+    if (this.lastDone) {
+      const undo = footer.createEl("button", { cls: "decision-maker-undo", text: "Undo (U)" });
+      undo.addEventListener("click", () => void this.undo());
+    }
+    const keysEl = panel.createEl("details", { cls: "decision-maker-keys" });
+    keysEl.open = this.keysOpen;
+    keysEl.createEl("summary", { text: "Keys" });
+    keysEl.addEventListener("toggle", () => (this.keysOpen = keysEl.open));
+    const table = keysEl.createDiv({ cls: "decision-maker-keys-table" });
+    for (const [key, meaning] of keys) {
+      table.createSpan({ cls: "decision-maker-key", text: key });
+      table.createSpan({ text: meaning });
+    }
+    if (scrollTop) this.detailEl.scrollTop = scrollTop;
+  }
+
+  /** A click or a digit on a choice: one value for a choice property (the same one again clears it), a set for a list. */
+  private choose(file: TFile, input: InputSpec, choice: string): Promise<void> {
+    const held = asList(this.frontmatter(file)[input.key]);
+    if (input.kind === "multi") return this.write(file, input.id, toggleInList(held, choice, input.choices));
+    return this.write(file, input.id, held.length === 1 && held[0] === choice ? null : choice);
+  }
+
+  private fieldLabel(field: HTMLElement, label: string, key: string): void {
+    const el = field.createDiv({ cls: "decision-maker-field-label" });
+    el.createSpan({ text: label });
+    if (key) el.createSpan({ cls: "decision-maker-key", text: key });
+  }
+
+  private doneLabel(): string {
+    const label = this.config.get("doneLabel");
+    return typeof label === "string" && label.trim() ? label.trim() : "Done";
+  }
+
+  // ---------------------------------------------------------------- actions
+
+  private select(index: number): void {
+    if (index < 0 || index >= this.entries.length || index === this.selectedIndex) return;
+    for (const commit of this.commits) commit();
+    this.wantedPath = null;
+    this.selectedIndex = index;
+    this.selectedPath = this.entries[index].file.path;
+    this.listEl.querySelectorAll(".decision-maker-row").forEach((row) => {
+      row.toggleClass("is-selected", (row as HTMLElement).dataset.index === String(index));
+    });
+    const count = this.listEl.querySelector(".decision-maker-count");
+    if (count) count.setText(this.countText());
+    this.renderDetail();
+    this.revealSelectedRow();
+    this.detailEl.scrollTop = 0;
+  }
+
+  /** Every write goes through Obsidian's own frontmatter writer, one at a time, and only to a note's own property. */
+  private write(file: TFile, id: BasesPropertyId, value: unknown): Promise<void> {
+    const parsed = parsePropertyId(id);
+    if (parsed.type !== "note") return Promise.resolve();
+    this.writeChain = this.writeChain
+      .then(() =>
+        this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+          frontmatter[parsed.name] = value;
+        }),
+      )
+      .catch((error) => console.error("Bases Decision Maker: could not write", file.path, parsed.name, error));
+    return this.writeChain;
+  }
+
+  private async markDone(): Promise<void> {
+    const entry = this.entries[this.selectedIndex];
+    if (!entry) return;
+    // A box still holding an edit is saved before the record is marked.
+    for (const commit of this.commits) commit();
+    const active = this.rootEl.ownerDocument.activeElement;
+    if (active instanceof HTMLElement && this.rootEl.contains(active) && active !== this.rootEl) active.blur();
+    this.rootEl.focus({ preventScroll: true });
+
+    const doneId = this.config.getAsPropertyId("doneProperty");
+    const next = this.entries[this.selectedIndex + 1] ?? this.entries[this.selectedIndex - 1] ?? null;
+    if (!doneId || parsePropertyId(doneId).type !== "note") {
+      if (next) this.select(this.entries.indexOf(next));
+      return;
+    }
+    const key = parsePropertyId(doneId).name;
+    const target = this.config.get("doneWhen") !== "unticked";
+    this.lastDone = { path: entry.file.path, id: doneId, previous: this.frontmatter(entry.file)[key] ?? null };
+    // The next record is selected whether or not the view's filter drops this one.
+    this.selectedPath = next?.file.path ?? null;
+    this.sessionDone++;
+    await this.write(entry.file, doneId, target);
+    if (this.entries[this.selectedIndex] === entry) this.render();
+  }
+
+  private async undo(): Promise<void> {
+    const last = this.lastDone;
+    if (!last) return;
+    const file = this.app.vault.getAbstractFileByPath(last.path);
+    if (!(file instanceof TFile)) return;
+    this.lastDone = null;
+    this.sessionDone = Math.max(0, this.sessionDone - 1);
+    this.wantedPath = last.path;
+    await this.write(file, last.id, last.previous);
+    this.render();
+  }
+
+  private openLink(): void {
+    const entry = this.entries[this.selectedIndex];
+    const link = entry ? this.text(entry, this.config.getAsPropertyId("linkProperty")) : "";
+    if (/^https?:\/\//.test(link)) window.open(link);
+  }
+
+  private openNote(): void {
+    const entry = this.entries[this.selectedIndex];
+    if (entry) void this.app.workspace.getLeaf("tab").openFile(entry.file);
+  }
+
+  private onKeydown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement;
+    const typing = target.tagName === "TEXTAREA" || (target.tagName === "INPUT" && (target as HTMLInputElement).type !== "checkbox");
+    if (typing) {
+      const single = target.tagName === "INPUT";
+      if (event.key === "Escape" || (single && event.key === "Enter")) {
+        event.preventDefault();
+        event.stopPropagation();
+        target.blur();
+        this.rootEl.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+    const digit = /^Digit([1-9])$/.exec(event.code);
+    if (digit) {
+      const choiceInputs = this.inputs.filter((input) => input.kind === "choice" || input.kind === "multi");
+      const input = choiceInputs[event.shiftKey ? 1 : 0];
+      const choice = input?.choices[Number(digit[1]) - 1];
+      const entry = this.entries[this.selectedIndex];
+      if (input && choice && entry) {
+        event.preventDefault();
+        void this.choose(entry.file, input, choice);
+      }
+      return;
+    }
+    if (event.key === "?") {
+      this.keysOpen = !this.keysOpen;
+      const keysEl = this.detailEl.querySelector("details.decision-maker-keys");
+      if (keysEl instanceof HTMLDetailsElement) keysEl.open = this.keysOpen;
+      event.preventDefault();
+      return;
+    }
+    if (event.shiftKey) return;
+
+    switch (event.key) {
+      case "j":
+      case "ArrowDown":
+        this.select(this.selectedIndex + 1);
+        break;
+      case "k":
+      case "ArrowUp":
+        this.select(this.selectedIndex - 1);
+        break;
+      case "r":
+        void this.markDone();
+        break;
+      case "u":
+        void this.undo();
+        break;
+      case "o":
+        this.openLink();
+        break;
+      case "Enter":
+        this.openNote();
+        break;
+      case "x": {
+        const input = this.inputs.find((candidate) => candidate.kind === "toggle");
+        const entry = this.entries[this.selectedIndex];
+        if (input && entry) void this.write(entry.file, input.id, this.frontmatter(entry.file)[input.key] !== true);
+        break;
+      }
+      case "n": {
+        const box = this.detailEl.querySelector("textarea, input.decision-maker-box");
+        if (box instanceof HTMLElement) box.focus();
+        break;
+      }
+      default:
+        return;
+    }
+    event.preventDefault();
+  }
+
+  static options(): BasesAllOptions[] {
+    return [
+      {
+        type: "group",
+        displayName: "Record",
+        items: [
+          { type: "property", key: "titleProperty", displayName: "Title", placeholder: "File name" },
+          { type: "property", key: "subtitleProperty", displayName: "Subtitle", placeholder: "None" },
+          { type: "property", key: "linkProperty", displayName: "Link to open with O", placeholder: "None" },
+          { type: "multitext", key: "listProperties", displayName: "Also shown in the list" },
+          { type: "toggle", key: "showBody", displayName: "Show the note's text", default: false },
+        ],
+      },
+      {
+        type: "group",
+        displayName: "Deciding",
+        items: [
+          { type: "multitext", key: "inputProperties", displayName: "Properties you fill in" },
+          { type: "multitext", key: "choiceLists", displayName: "Choices (property: a | b | c)" },
+          { type: "multitext", key: "referenceValues", displayName: "Also mark the value of (property: other property)" },
+          { type: "property", key: "doneProperty", displayName: "Done checkbox", placeholder: "None" },
+          {
+            type: "dropdown",
+            key: "doneWhen",
+            displayName: "A record is done when the checkbox is",
+            default: "ticked",
+            options: { ticked: "Ticked", unticked: "Unticked" },
+          },
+          { type: "text", key: "doneLabel", displayName: "Done button label", placeholder: "Done" },
+        ],
+      },
+    ];
+  }
+}
+
+export default class BasesDecisionMakerPlugin extends Plugin {
+  onload(): void {
+    this.registerBasesView(VIEW_TYPE, {
+      name: "Decision maker",
+      icon: "lucide-list-checks",
+      factory: (controller, containerEl) => new DecisionView(controller, containerEl),
+      options: () => DecisionView.options(),
+    });
+  }
+}
