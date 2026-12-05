@@ -4,7 +4,7 @@ An Obsidian plugin that adds a **Decision maker** layout to Bases, for working t
 
 It exists because a table view of a review queue grows sideways: twenty-odd columns, one row per record, and a horizontal scroll for every decision. The Decision maker layout shows the same properties stacked, with long text wrapped, so one record fits on one screen.
 
-Status: early (0.2.0, 2026-12-05). Checked on desktop and in Obsidian's mobile emulation at tablet size; not yet on a real iPad.
+Status: early (0.4.0, 2026-12-05). Checked on desktop and in Obsidian's mobile emulation at tablet size; not yet on a real iPad.
 
 Shape: deterministic (a watchbill system whose work is done by software; the lead designer is the only long-lived seat).
 
@@ -65,6 +65,8 @@ Set in the view's settings menu, stored on the view in the `.base` file.
 Give the view a filter on the done checkbox and a finished record leaves the list; the next one is selected.
 
 ## Keys
+
+The keys work while the view's tab is the active one and you are not typing in a box; no click into the view is needed first.
 
 | Key | Does |
 |---|---|

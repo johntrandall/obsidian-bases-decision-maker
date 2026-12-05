@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- The keys work as soon as the view's tab is in front, without clicking into the view first. They stay out of the way while you type, while a menu or dialog is open, and in every other tab and pane.
+- A focused button or link keeps Enter and Space for itself (Enter no longer also opens the note), and the sort menu keeps its own letter keys.
+
 ## 0.3.5
 
 - A record that is already done and still on screen (a view that does not filter done records out) says so: a badge beside its title, a mark on its list row, and a done button that reads as done and undoes on a second press.

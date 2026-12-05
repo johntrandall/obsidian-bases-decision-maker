@@ -85,6 +85,22 @@ class DecisionView extends BasesView {
     this.listEl = this.rootEl.createDiv({ cls: "decision-maker-list" });
     this.detailEl = this.rootEl.createDiv({ cls: "decision-maker-detail" });
     this.rootEl.addEventListener("keydown", (event) => this.onKeydown(event));
+    // The keys also work before anything in the view has been clicked: while this view's tab is the active one
+    // and the focus is nowhere in particular (or elsewhere in the same tab, such as the Bases toolbar), a key
+    // pressed in the window is handled here. Typing anywhere, and any other tab or pane, is left alone.
+    this.registerDomEvent(this.rootEl.ownerDocument, "keydown", (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !this.rootEl.isConnected || this.rootEl.offsetParent === null) return;
+      const target = event.target as HTMLElement | null;
+      if (!target || this.rootEl.contains(target)) return; // the view's own listener has it
+      const leafEl = this.rootEl.closest(".workspace-leaf");
+      if (!leafEl || !leafEl.classList.contains("mod-active") || leafEl.querySelectorAll(".decision-maker").length !== 1) return;
+      const active = this.rootEl.ownerDocument.activeElement;
+      if (active && active !== this.rootEl.ownerDocument.body && !leafEl.contains(active)) return;
+      if (target !== this.rootEl.ownerDocument.body && !leafEl.contains(target)) return;
+      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)) return;
+      if (this.rootEl.ownerDocument.querySelector(".modal-container, .menu, .suggestion-container")) return;
+      this.onKeydown(event);
+    });
     // Mod+Enter belongs to an Obsidian hotkey, which takes the key before this view sees it. While the focus is
     // inside the view, a key scope of our own (Obsidian's documented way) gives it to "save and done" in a box.
     this.keyScope = new Scope(this.app.scope);
@@ -1025,6 +1041,10 @@ class DecisionView extends BasesView {
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // A focused button, link, or menu keeps its own keys (Enter and Space press it; letters search a menu).
+    const tag = target.tagName;
+    if (tag === "SELECT") return;
+    if ((tag === "BUTTON" || tag === "A" || tag === "SUMMARY") && (event.key === "Enter" || event.key === " ")) return;
 
     const digit = /^Digit([1-9])$/.exec(event.code);
     if (digit) {
