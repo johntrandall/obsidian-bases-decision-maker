@@ -19,3 +19,13 @@ What this is: the running record of this system's founding, reliefs, and the hum
 - **Not done.** The on-prem remote: `ssh://forgejo-umbridge/dev/obsidian-bases-decision-maker.git` does not exist yet, so the push was refused. The iPad: its screen was off, so nothing there was read or installed.
 - **Finding.** In that vault Obsidian Sync carries six settings categories on the Mac (app, appearance, appearance-data, hotkey, core-plugin, core-plugin-data) and neither community-plugin category, so a plugin installed on the Mac does not reach the iPad through Sync; each device installs it through BRAT.
 - Written 2026-12-05 13:11 EST.
+
+## 2026-12-05: 0.4.0 shipped
+
+- **From 0.2.0 to 0.4.0 in one sitting,** each change from a line of John's in the lead designer's chat while he reviewed real records; his words are in the commit messages. The view gained: a named box for the record's fields, the linked note's box and its own panel, controls and a done button that save on the linked note, done states with badges, the note's body, shown-last and never-show lists with patterns, automatic display of unlisted fields, always-one-value choices, replies under boxes, and keys that work without a click.
+- **John's go for this release.** John, 2026-12-05, in the lead designer's chat, before 14:06 EST (the first tool call after his message ran at 14:06:22), verbatim: "yes. nice. fixup the key presses and ship this."
+- **Shipped means:** tag 0.4.0, the GitHub release built with its three assets, all 15 CI runs and all release runs green, and the vault where it is used reinstalled from that release through BRAT (running 0.4.0, the release's own main.js).
+- **A consumer system's proof.** The system that uses the view asked for a proof that one view can write to a record and to its linked note separately; it passed, and the result lives in that system's repository.
+- **Not tested:** the O key (it opens the system browser), a real key press on a physical keyboard (the keys were driven with synthetic events), and any real iPad.
+- **Still open:** the iPad install, the on-prem remote, the superseded folder and test-vault windows; this session is past the handoff cost band and has offered John a handoff.
+- Written 2026-12-05 14:09 EST.
