@@ -435,3 +435,20 @@
 .decision-maker-footer-facts .decision-maker-value {
   font-size: var(--font-ui-small);
 }
+
+/* Headings inside the body are part of a record's detail, not page titles: keep them under the field labels in weight. */
+.decision-maker-note-text :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--size-4-4) 0 var(--size-4-1);
+  font-size: var(--font-text-size);
+  font-weight: var(--font-semibold);
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+.decision-maker-note-text :is(h1, h2) {
+  font-size: 1.1em;
+}
+
+.decision-maker-note-text p {
+  margin-block: var(--size-4-2);
+}

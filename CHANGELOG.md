@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Headings inside the body are drawn at text size, so a section heading no longer outweighs the record's title and field labels.
+
 ## 0.2.2
 
 - The note's text is headed "Body" (was "Note"); the view option "Heading over the note's text" changes it.
