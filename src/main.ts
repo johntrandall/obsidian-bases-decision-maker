@@ -435,9 +435,10 @@ class DecisionView extends BasesView {
     const shortEl = facts.createDiv({ cls: "decision-maker-grid" });
     const longEl = facts.createDiv({ cls: "decision-maker-long" });
     const emptyNames: string[] = [];
+    const footerIds = new Set<string>(this.propertyListOption("footerProperties"));
     for (const id of this.config.getOrder()) {
       if (id === titleId || id === subtitleId || id === linkId || id === doneId || inputIds.has(id)) continue;
-      if (id === "file.name") continue;
+      if (id === "file.name" || footerIds.has(id)) continue;
       const value = entry.getValue(id);
       const label = this.config.getDisplayName(id);
       if (this.isEmpty(value)) {
@@ -455,12 +456,25 @@ class DecisionView extends BasesView {
       facts.createDiv({ cls: "decision-maker-blank", text: `Blank: ${emptyNames.join(" · ")}` });
     }
 
+    // Order at the foot of the facts: the note's text, then the "shown last" properties (a log, an audit trail).
+    const noteSlot = facts.createDiv();
+    if (footerIds.size) {
+      const footerEl = facts.createDiv({ cls: "decision-maker-long decision-maker-footer-facts" });
+      for (const id of footerIds) {
+        const value = entry.getValue(id as BasesPropertyId);
+        if (this.isEmpty(value)) continue;
+        const fact = footerEl.createDiv({ cls: "decision-maker-fact" });
+        fact.createDiv({ cls: "decision-maker-label", text: this.config.getDisplayName(id as BasesPropertyId) });
+        this.renderValue(fact.createDiv({ cls: "decision-maker-value" }), value as Value);
+      }
+      if (!footerEl.childElementCount) footerEl.remove();
+    }
     if (this.config.get("showBody") === true) {
       void this.app.vault.cachedRead(entry.file).then((text) => {
         if (token !== this.detailToken) return; // another record is on screen by now
         const markdown = stripFrontmatter(text).trim();
         if (!markdown) return;
-        const noteEl = facts.createDiv({ cls: "decision-maker-note" });
+        const noteEl = noteSlot.createDiv({ cls: "decision-maker-note" });
         noteEl.createDiv({ cls: "decision-maker-label", text: "Note" });
         const rendered = noteEl.createDiv({ cls: "decision-maker-note-text markdown-rendered" });
         void MarkdownRenderer.render(this.app, markdown, rendered, entry.file.path, child).then(() => {
@@ -782,6 +796,7 @@ class DecisionView extends BasesView {
           { type: "property", key: "linkProperty", displayName: "Link to open with O", placeholder: "None" },
           { type: "multitext", key: "listProperties", displayName: "Also shown in the list" },
           { type: "toggle", key: "showBody", displayName: "Show the note's text", default: false },
+          { type: "multitext", key: "footerProperties", displayName: "Shown last, under the note's text" },
         ],
       },
       {

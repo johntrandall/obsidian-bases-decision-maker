@@ -42,6 +42,7 @@ Set in the view's settings menu, stored on the view in the `.base` file.
 | Link to open with O | `linkProperty` | A URL property |
 | Also shown in the list | `listProperties` | Property names shown as chips on each list row |
 | Show the note's text | `showBody` | Render the note's Markdown under the facts |
+| Shown last | `footerProperties` | Property names shown at the very bottom of the detail, under the note's text (a log, an audit trail) |
 | Properties you fill in | `inputProperties` | Property names that get a control in the panel; note properties only |
 | Choices | `choiceLists` | Lines of `property: a \| b \| c`. Lists defined in the Custom Selectors plugin are picked up without this |
 | Also mark the value of | `referenceValues` | Lines of `property: other property`. The other property's value (usually a formula reading a linked note) is outlined on the buttons, so you see the value that already stands without a copy being written to the record |

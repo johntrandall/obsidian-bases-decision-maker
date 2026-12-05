@@ -410,3 +410,11 @@
 .decision-maker button.decision-maker-choice.is-reference {
   box-shadow: 0 0 0 1px var(--background-secondary), 0 0 0 3px var(--interactive-accent);
 }
+
+.decision-maker-footer-facts {
+  margin-top: var(--size-4-4);
+  padding-top: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}

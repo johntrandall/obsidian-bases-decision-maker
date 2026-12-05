@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- New view option "Shown last, under the note's text" (`footerProperties`): properties that belong at the very bottom of a record, such as a log.
+
 ## 0.2.0
 
 First public release. A "Decision maker" layout for Bases: a list of the view's records beside one record's full detail, and a panel of the properties you fill in.
