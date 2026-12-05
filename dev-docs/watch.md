@@ -10,3 +10,12 @@ What this is: the running record of this system's founding, reliefs, and the hum
 - **What that authorised, as I read it (my reading, not his words):** the home `~/dev/obsidian-bases-decision-maker`; registration as a watchbill system; this session appointed its lead designer; a new Herdr space for it; one intake note to the outreach system; a background research crew on prior art, with my recommendation to follow. His "yes" also answered my question about publishing to GitHub for BRAT; I am holding that push until the prior-art research is in, because he said "BUT FIRST".
 - **Open at founding:** whether to keep maintaining this plugin or adopt an existing one (research: `docs/research/2026-12-05-prior-art.md`, pending).
 - Written 2026-12-05 12:13 EST.
+
+## 2026-12-05: published
+
+- **Prior art.** The research (`docs/research/2026-12-05-prior-art.md`) found no drop-in replacement; the lead designer recommended keeping this plugin.
+- **John's go.** John, 2026-12-05, in the lead designer's chat, shortly before 13:07 EST (the first tool call after his message ran at 13:07:50), verbatim: "ok. do it. and make sure it's syncing to ipad where we are using it (our ipad sync setup should sync plugins automatically, right? Check that)".
+- **Done.** Public repo github.com/johntrandall/obsidian-bases-decision-maker, release 0.2.0 built by GitHub Actions with main.js, manifest.json, and styles.css; installed through BRAT in the vault where it is used on the Mac.
+- **Not done.** The on-prem remote: `ssh://forgejo-umbridge/dev/obsidian-bases-decision-maker.git` does not exist yet, so the push was refused. The iPad: its screen was off, so nothing there was read or installed.
+- **Finding.** In that vault Obsidian Sync carries six settings categories on the Mac (app, appearance, appearance-data, hotkey, core-plugin, core-plugin-data) and neither community-plugin category, so a plugin installed on the Mac does not reach the iPad through Sync; each device installs it through BRAT.
+- Written 2026-12-05 13:11 EST.
