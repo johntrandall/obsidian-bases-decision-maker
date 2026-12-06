@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- A property of the linked note that holds a mapping, or a list of mappings, is shown as "key: value" text, one entry per line, not as "[object Object]". (A use report from a consumer system.)
+
 ## 0.4.1
 
 - The key list is split by what the keys act on: the record's keys under the record's controls, the linked note's keys in the linked note's panel, and the rest under "Everywhere". `?` shows or hides them all.

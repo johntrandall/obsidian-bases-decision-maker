@@ -28,6 +28,7 @@ import {
   plainText,
   stripFrontmatter,
   toggleInList,
+  valueText,
   wikilinkTarget,
 } from "./text";
 
@@ -395,7 +396,7 @@ class DecisionView extends BasesView {
         if (key === "position" || hidden.has(key) || isHidden(`note.${key}`)) continue;
         const value = linked[key];
         const items = Array.isArray(value) ? asList(value) : null;
-        const text = items ? items.map(plainText).join(", ") : value == null ? "" : plainText(String(value)).trim();
+        const text = items ? items.map(plainText).join(", ") : value == null ? "" : plainText(valueText(value)).trim();
         if (text === "" || value === false) continue;
         const displayName = this.config.getDisplayName(`note.${key}` as BasesPropertyId);
         const label = displayName && displayName !== key ? displayName : humanize(this.stripPrefix(key));

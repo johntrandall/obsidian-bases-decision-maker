@@ -12,6 +12,7 @@ import {
   plainText,
   stripFrontmatter,
   toggleInList,
+  valueText,
   wikilinkTarget,
 } from "../src/text.ts";
 
@@ -107,4 +108,12 @@ test("nameMatcher: exact names and * patterns, note properties by default", () =
   assert.equal(hidden("file.mtime"), true);
   assert.equal(nameMatcher([])("note.anything"), false);
   assert.equal(nameMatcher(["a.b"])("note.aXb"), false);
+});
+
+test("valueText and asList never print [object Object]", () => {
+  assert.equal(valueText({ name: "Dana", id: 7 }), "name: Dana, id: 7");
+  assert.equal(valueText([{ name: "Dana" }, { name: "Pat", note: null }]), "name: Dana, name: Pat");
+  assert.equal(valueText(["a", 2]), "a, 2");
+  assert.equal(valueText(null), "");
+  assert.deepEqual(asList([{ name: "Dana", role: "lead" }, "x"]), ["name: Dana, role: lead", "x"]);
 });

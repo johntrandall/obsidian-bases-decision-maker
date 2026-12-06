@@ -50,7 +50,7 @@ export function inputKind(widget: string | null, hasChoices: boolean, anyBoolean
 export function asList(value: unknown): string[] {
   if (value == null) return [];
   const items = Array.isArray(value) ? value : [value];
-  return items.map((item) => String(item).trim()).filter((item) => item.length > 0);
+  return items.map((item) => valueText(item)).filter((item) => item.length > 0);
 }
 
 /** Add the choice when absent, remove it when present; the result keeps the order of `choices`, unlisted values last. */
@@ -116,4 +116,18 @@ export function nameMatcher(patterns: string[]): (propertyId: string) => boolean
     .map((pattern) => (/^(note|formula|file)\./.test(pattern) ? pattern : `note.${pattern}`))
     .map((pattern) => new RegExp(`^${pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`));
   return (propertyId) => tests.some((test) => test.test(propertyId));
+}
+
+/** One frontmatter value as readable text: a mapping reads "key: value, key: value", never "[object Object]". */
+export function valueText(value: unknown): string {
+  if (value == null) return "";
+  if (Array.isArray(value)) return value.map(valueText).filter((item) => item.length > 0).join(", ");
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => [key, valueText(item)])
+      .filter(([, text]) => text.length > 0)
+      .map(([key, text]) => `${key}: ${text}`)
+      .join(", ");
+  }
+  return String(value).trim();
 }
